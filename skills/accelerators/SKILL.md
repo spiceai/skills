@@ -9,15 +9,16 @@ Accelerators materialize data locally from connected sources for faster queries 
 
 ## Version Compatibility
 
-Written for **Spice v2.4.x** (checked against v2.4.3). Check the user's runtime version before recommending configuration:
+Written for **Spice v2.4.x** (checked against v2.4.4). Check the user's runtime version before recommending configuration:
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
 - **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
-- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.3.
+- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.4.
 
 | Old | Change | Use instead |
 | --- | --- | --- |
+| Cayenne datasets that resolve to different metastore directories (defaults included) | Breaking in v2.4.4 (the Spicepod fails at startup) | The same `cayenne_metadata_dir` on every Cayenne dataset |
 | `partition_by` with `engine: duckdb` (and the DuckDB partition params) | Removed in v2.2.0 | `engine: cayenne` or `arrow` |
 | DuckDB `partitioned_write_flush_threshold` | Renamed in v2.0.0 (`…_rows`); removed in v2.2.0 | Cayenne or Arrow partitioning |
 | `acceleration.params.cayenne_segment_cache_mb` | Deprecated in v2.2.0 (ignored) | `runtime.params.cayenne_segment_cache_mb` |
