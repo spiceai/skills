@@ -11,7 +11,7 @@ Text-to-SQL can use the runtime's configured model or an application-owned LLM.
 
 ## Version Compatibility
 
-Written for **Spice v2.4.x** (checked against v2.4.3). The SQL dialect is Apache DataFusion's, and each Spice release line bundles a specific DataFusion version — check it before relying on newer syntax:
+Written for **Spice v2.4.x** (checked against v2.4.4). The SQL dialect is Apache DataFusion's, and each Spice release line bundles a specific DataFusion version — check it before relying on newer syntax:
 
 | Spice | DataFusion | Dialect changes |
 | --- | --- | --- |
@@ -25,11 +25,11 @@ Written for **Spice v2.4.x** (checked against v2.4.3). The SQL dialect is Apache
 
 | Old | Change | Use instead |
 | --- | --- | --- |
+| Integer arithmetic that overflows; `SIMILAR TO` with a pattern that relied on regular-expression matching; `SIMILAR TO … ESCAPE` | Breaking in v2.4.4 (overflow returns an error; the pattern returns different rows; `ESCAPE` fails) | Cast the operands to a wider type, such as `BIGINT` or `DECIMAL`; check each `SIMILAR TO` pattern against the new results |
+| `DELETE` or `UPDATE` with `IN (SELECT …)` or `EXISTS (…)` | Breaking in v2.4.4 (fails) | Avoid the subquery form; if such a statement ran on an Iceberg or Cayenne write table, check the data of the table |
 | Very deep or very large queries | Breaking in v2.4.2 (HTTP 400 or Flight `InvalidArgument` past 512 expression levels, 64 nested subqueries or chained CTEs, 4096 table references after CTE expansion, or 4096 grouping sets) | Flatten the query; see the [v2.4.2 release notes](https://github.com/spiceai/spiceai/releases/tag/v2.4.2) |
 | `flatten_json`, `json_tree`, `flatten_json_properties` on huge documents | Changed in v2.4.2 (output stops at 32 × `max_bytes` per document, no error) | Raise `max_bytes` |
-| `col =>` in `vector_search` / `text_search` | Renamed in v2.0.0 | `column =>` |
-| `fused_score` column from `rrf()` | Renamed in v2.0.0 | `_fused_score` |
-| S3 metadata columns `location`, `last_modified`, `size` | Renamed in v2.0.0 | `_location`, `_last_modified`, `_size` (document tables keep `location`, `content`) |
+| `col =>` in `vector_search` / `text_search`; `fused_score` column from `rrf()`; S3 metadata columns `location`, `last_modified`, `size` | Renamed in v2.0.0 | `column =>`; `_fused_score`; `_location`, `_last_modified`, `_size` (document tables keep `location`, `content`) |
 | `DELETE` or `TRUNCATE` on durable write-back datasets | Breaking in v2.3.0 (rejected) | Writes as one `BEGIN; …; COMMIT;` request |
 | DuckDB v1.5-only SQL on DuckDB-accelerated datasets | Changed in v2.2.1 (bundled DuckDB is v1.4.4) | DuckDB 1.4-compatible SQL |
 

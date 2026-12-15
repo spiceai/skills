@@ -11,15 +11,16 @@ Unlike traditional caches that store query results, Spice accelerates entire dat
 
 ## Version Compatibility
 
-Written for **Spice v2.4.x** (checked against v2.4.3). Check the user's runtime version before recommending configuration:
+Written for **Spice v2.4.x** (checked against v2.4.4). Check the user's runtime version before recommending configuration:
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
 - **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
-- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.3.
+- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.4.
 
 | Old | Change | Use instead |
 | --- | --- | --- |
+| Refresh API override with `changes` or `disabled`, `append` without a `time_column` or primary key, or `refresh_sql` without the `time_column` | Breaking in v2.4.4 (HTTP 400) | Send an override that the dataset supports; set the `time_column` or primary key |
 | `acceleration` without `engine` (Arrow) | Breaking in v2.4.0-rc.1 (now Cayenne; Windows keeps Arrow) | `engine: arrow` to keep Arrow |
 | `engine: arrow`, `duckdb`, `sqlite`, `turso`, `postgres` | Deprecated in v2.4.0 (removal planned for v2.5) | `engine: cayenne` (see accelerators) |
 | Top-level `snapshots` section, `runtime.scheduler.state_location` | Deprecated in v2.4.0 (still works and takes priority) | `runtime.state`, or per-dataset `acceleration.snapshots_location` |

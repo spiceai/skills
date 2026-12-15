@@ -9,15 +9,17 @@ Data Connectors enable federated SQL queries across databases, data warehouses, 
 
 ## Version Compatibility
 
-Written for **Spice v2.4.x** (checked against v2.4.3). Check the user's runtime version before recommending configuration:
+Written for **Spice v2.4.x** (checked against v2.4.4). Check the user's runtime version before recommending configuration:
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
 - **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
-- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.3.
+- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.4.
 
 | Old | Change | Use instead |
 | --- | --- | --- |
+| S3 `403` with `InvalidAccessKeyId` or `SignatureDoesNotMatch` | Changed in v2.4.4 (reports `dataset.auth`; was `dataset.not_found`) | Check the credentials |
+| Debezium dataset after an event that fails to decode | Breaking in v2.4.4 (the dataset reports `Error` until a full refresh, a snapshot load, or a restart) | Run a full refresh, load a snapshot, or restart the runtime |
 | `${ secrets:… }` in dataset or catalog `params` that does not resolve; empty `file_format` | Breaking in v2.4.3 (the dataset or catalog fails to load; was an empty value) | Define the secret; for an optional value, define it as empty (e.g. `FMT=`); see the [v2.4.3 release notes](https://github.com/spiceai/spiceai/releases/tag/v2.4.3) |
 | `col=__HIVE_DEFAULT_PARTITION__/` with `hive_partitioning_enabled: true` | Breaking in v2.4.3 (reads as `NULL`, partition columns are nullable; an existing `mode: file` acceleration fails to refresh) | `WHERE col IS NULL`; `on_schema_change: sync_all_columns` (`refresh_mode: full`) or rebuild the acceleration (`append`/`changes`) |
 | File or S3 dataset with no data files, or no file with a dataset column | Breaking in v2.4.3 (refresh fails and the acceleration keeps its last data; a federated query returns an error; was zero rows or `NULL` values) | Correct the path or the column names |
