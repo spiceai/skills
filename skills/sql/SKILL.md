@@ -11,7 +11,7 @@ Text-to-SQL can use the runtime's configured model or an application-owned LLM.
 
 ## Version Compatibility
 
-Written for **Spice v2.4.x** (checked against v2.4.3). The SQL dialect is Apache DataFusion's, and each Spice release line bundles a specific DataFusion version — check it before relying on newer syntax:
+Written for **Spice v2.4.x** (checked against v2.4.4). The SQL dialect is Apache DataFusion's, and each Spice release line bundles a specific DataFusion version — check it before relying on newer syntax:
 
 | Spice | DataFusion | Dialect changes |
 | --- | --- | --- |
@@ -25,10 +25,12 @@ Written for **Spice v2.4.x** (checked against v2.4.3). The SQL dialect is Apache
 
 | Old | Change | Use instead |
 | --- | --- | --- |
+| Integer `SUM`, `+`, `-`, or `*` that overflows | Breaking in v2.4.4 (returns an error; was a wrapped value) | Cast the operands to a wider type, such as `BIGINT` or `DECIMAL` |
+| `SIMILAR TO` patterns that relied on regular-expression matching; `SIMILAR TO … ESCAPE` | Breaking in v2.4.4 (SQL-standard matching: the whole string must match, `%` is any string, `_` is one character; `ESCAPE` fails) | Rewrite the pattern, or use `regexp_like` |
+| `DELETE` or `UPDATE` with `IN (SELECT …)` or `EXISTS (…)` | Breaking in v2.4.4 (fails; before, on Iceberg tables and Cayenne `write_mode: acceleration` it changed every row) | A condition without a subquery; check the data of tables such a statement changed |
 | Very deep or very large queries | Breaking in v2.4.2 (HTTP 400 or Flight `InvalidArgument` past 512 expression levels, 64 nested subqueries or chained CTEs, 4096 table references after CTE expansion, or 4096 grouping sets) | Flatten the query; see the [v2.4.2 release notes](https://github.com/spiceai/spiceai/releases/tag/v2.4.2) |
 | `flatten_json`, `json_tree`, `flatten_json_properties` on huge documents | Changed in v2.4.2 (output stops at 32 × `max_bytes` per document, no error) | Raise `max_bytes` |
-| `col =>` in `vector_search` / `text_search` | Renamed in v2.0.0 | `column =>` |
-| `fused_score` column from `rrf()` | Renamed in v2.0.0 | `_fused_score` |
+| `col =>` in `vector_search` / `text_search`; `fused_score` column from `rrf()` | Renamed in v2.0.0 | `column =>`; `_fused_score` |
 | S3 metadata columns `location`, `last_modified`, `size` | Renamed in v2.0.0 | `_location`, `_last_modified`, `_size` (document tables keep `location`, `content`) |
 | `DELETE` or `TRUNCATE` on durable write-back datasets | Breaking in v2.3.0 (rejected) | Writes as one `BEGIN; …; COMMIT;` request |
 | DuckDB v1.5-only SQL on DuckDB-accelerated datasets | Changed in v2.2.1 (bundled DuckDB is v1.4.4) | DuckDB 1.4-compatible SQL |
@@ -241,8 +243,7 @@ Include these rules verbatim in your prompt. They prevent the most common text-t
 
 ### Identifiers
 
-- Use **double quotes** for identifiers with special characters or reserved words: `"order"`, `"group"`.
-- String literals use **single quotes**: `'hello'`.
+- Use **double quotes** for identifiers with special characters or reserved words: `"order"`, `"group"`. String literals use **single quotes**: `'hello'`.
 - Spice dataset naming: `name: foo` → fully qualified as `spice.public.foo`. You can also just use `foo`.
 
 ### Subqueries & CTEs
@@ -265,8 +266,7 @@ Include these rules verbatim in your prompt. They prevent the most common text-t
 
 ### LIMIT & ordering
 
-- `LIMIT n` and `OFFSET n` are supported.
-- `ORDER BY` supports `ASC/DESC` and `NULLS FIRST/LAST`.
+- `LIMIT n` and `OFFSET n` are supported; `ORDER BY` supports `ASC/DESC` and `NULLS FIRST/LAST`.
 
 ### Unsupported SQL features
 
