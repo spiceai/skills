@@ -336,7 +336,7 @@ Runtime (data-plane) requests go to the project's `endpoint` (returned by `GET /
 ```bash
 ENDPOINT="https://<project-endpoint-host>"  # the project's endpoint
 
-# SQL query: raw SQL body (a JSON body needs "parameters": [], else 400)
+# SQL query: raw SQL body (before v2.4.4 a JSON body needs "parameters": [], else 400)
 curl "$ENDPOINT/v1/sql" \
   -H "X-API-Key: <api-key>" \
   -H "Content-Type: text/plain" \

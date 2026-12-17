@@ -64,7 +64,7 @@ that merely succeeded. Treat these as regressions when reviewing or auditing ski
 - A Quick Start that stops at `spice init`, `spice validate`, or a started process. `spice validate`
   passes with zero datasets and with missing data files; done means `/v1/ready` returns `ready`, each
   dataset reports `Ready` in `/v1/datasets?status=true`, and a query returns rows.
-- A `/v1/sql` JSON body without `"parameters"` (the runtime returns 400), or a JSON example without
+- A `/v1/sql` JSON body without `"parameters"` (runtimes before v2.4.4 return 400), or a JSON example without
   the note that the raw SQL body is the default.
 - Stopping runtimes with `pkill spiced` instead of the PID that was started.
 - Optional services such as `--metrics-endpoint` in a first-run command.
