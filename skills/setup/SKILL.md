@@ -26,12 +26,12 @@ and results to stdout as JSON; it exits 1 when a step fails, with the reason and
 
 ## Version Compatibility
 
-Written for **Spice v2.4.x** (checked against v2.4.3). Check the user's runtime version before recommending configuration:
+Written for **Spice v2.4.x** (checked against v2.4.4). Check the user's runtime version before recommending configuration:
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
 - **Older runtime**: don't recommend a newer feature — use configuration supported by that version or explain the user-managed upgrade prerequisite — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
-- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.3.
+- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.4.
 
 | Old | Change | Use instead |
 | --- | --- | --- |
@@ -44,6 +44,7 @@ Written for **Spice v2.4.x** (checked against v2.4.3). Check the user's runtime 
 | Native Windows runtime (`spiced.exe`) | Removed in v2.0.0 | WSL |
 | OpenTelemetry port `50052` | Removed in v1.11.0 | The Flight port `50051` |
 | `spice connect <org>/<pod>` | Deprecated in v2.2.0 | `spice add <org>/<pod>` |
+| `spice install <version>` / `spice upgrade --version <version>` for a release older than the 30 newest | Fixed in v2.4.3 (`Release not found`) | Upgrade the CLI to v2.4.3 first |
 | `spice run -- --http <addr>` | Fails on every v2 CLI (the CLI already passes `--http`) | `spice run --http-endpoint <addr>` |
 | Browser `Origin` on `/v1/mcp` | Breaking in v2.3.1 (checked, else `403`) | List origins in `runtime.cors.allowed_origins` |
 
