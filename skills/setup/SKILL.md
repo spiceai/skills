@@ -213,16 +213,16 @@ The complete seeded manifest is in `examples/spicepod.local-csv.yaml`.
 curl -s -X POST http://127.0.0.1:8090/v1/sql -H 'Content-Type: text/plain' -d 'SELECT * FROM sales LIMIT 5'
 ```
 
-A JSON body is for parameterized queries, and then `parameters` is required:
+A JSON body is for parameterized queries. Before v2.4.4, `parameters` is required:
 
 | Request | Result |
 | --- | --- |
 | Raw SQL body with any non-JSON `Content-Type` (`text/plain`, or curl's default for `-d`) | 200 |
-| `Content-Type: application/json` with `{"sql": "..."}` | **400** `Invalid JSON: missing field 'parameters'` |
+| `Content-Type: application/json` with `{"sql": "..."}` | 200 (v2.4.4+); **400** `Invalid JSON: missing field 'parameters'` before |
 | `{"sql": "...", "parameters": []}` or `"parameters": {}` | 200 |
 | `{"sql": "... WHERE region = $1", "parameters": ["west"]}`, or `:r` with `{"r": "west"}` | 200 |
-| `"parameters": null` | 400 |
-| `Content-Type: application/json; charset=utf-8` | 400 — only exactly `application/json` is parsed as JSON; any other type is read as SQL |
+| `"parameters": null` | 200 (v2.4.4+); 400 before |
+| `Content-Type: application/json; charset=utf-8`, or `Application/JSON` | 200 (v2.4.4+); 400 before — only exactly `application/json` was parsed as JSON, and any other type was read as SQL |
 
 Responses are a JSON array of row objects; `Accept: text/csv`, `text/plain` (a table), or
 `application/vnd.spiceai.sql.v1+json` (rows with schema) change the format. `spice sql --query
@@ -370,6 +370,11 @@ sidecar (low-latency access beside an application), microservice behind a load b
 (Spice.ai Enterprise, for large data and high availability), or Spice.ai Cloud (managed, auto-scaling;
 see cloud). See spicepod for sharded and tiered deployments.
 
+(v2.4.4+) `spiced --role sidecar` runs beside an application: it answers from the results cache and
+local accelerations, and sends the rest of each query to the upstream Spice runtime named by a
+`spice.ai:` dataset's `spiceai_endpoint`. It uses at most 4 CPU cores and refuses DDL and HTTP or
+WebAssembly `functions:`. See [Application sidecars](https://github.com/spiceai/spiceai/blob/v2.4.4/docs/features/cluster-sidecar.md).
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
@@ -379,7 +384,7 @@ see cloud). See spicepod for sharded and tiered deployments.
 | `No data files are yet available for the dataset` | `from:` path or `file_format` matches no files | Fix the path, relative to the directory `spice run` starts in |
 | `table '…' not found` | Dataset failed to load, or a different runtime answered | Check dataset status, and which process holds the port |
 | `Address already in use` at startup | Another process on 8090, 50051, or the metrics port | Free ports with `--http-endpoint` / `--flight-endpoint`; don't kill what you didn't start |
-| `400 Invalid JSON: missing field 'parameters'` | JSON body without `parameters` | Raw SQL body, or add `"parameters": []` |
+| `400 Invalid JSON: missing field 'parameters'` | JSON body without `parameters` on v2.4.3 or earlier | Raw SQL body, or add `"parameters": []` |
 | `argument '--http <BIND_ADDRESS>' cannot be used multiple times` | `spice run -- --http ...` | `spice run --http-endpoint ...` |
 | Unknown field or variant at startup | Configuration newer than the runtime | Compare with `spice version`; use that release's docs |
 

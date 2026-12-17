@@ -29,6 +29,8 @@ Written for **Spice v2.4.x** (checked against v2.4.4). Check the user's runtime 
 | Refresh or DML write evicting cached results | Changed in v2.3.0 when `stale_while_revalidate_ttl` is set (served `STALE`) | Leave the TTL unset or `0s` to keep eviction |
 | Refresh, CDC, or retention invalidating SQL results | Breaking in v2.4.0-rc.2 (entries now age out on `item_ttl` only) | Lower `item_ttl`, or send `cache-control: no-cache` |
 | Unlabeled `*_cache_evictions` | Changed in v2.1.5 (`reason` label) | Aggregate by `reason` |
+| `min-fresh`, `only-if-cached`, `no-cache` on v2.4.3 and earlier | Changed in v2.4.4 (`min-fresh` and `only-if-cached` were ignored; later plain reads did not get a `no-cache` result) | On older runtimes, don't rely on these directives |
+| One `Spice-Cache-Key` shared by different SQL text or parameters | Changed in v2.4.4 (each entry also matches the SQL text and parameter values) | Send identical SQL and parameters to share an entry |
 
 ## Configuration
 
@@ -159,7 +161,7 @@ Use the standard `Cache-Control` header with `/v1/sql` and `/v1/search`:
 | `no-cache`         | Skip cache for this request; cache the result for future requests |
 | `min-fresh=N`      | Require cached entry to remain fresh for at least N seconds       |
 | `max-stale=N`      | Accept stale responses up to N seconds old                        |
-| `only-if-cached`   | Return only cached responses; error on cache miss                 |
+| `only-if-cached`   | Return only cached responses; HTTP 504 on a miss, without running the query (v2.4.4+) |
 
 ```bash
 # Skip cache for this query
@@ -175,9 +177,9 @@ curl -H "cache-control: max-stale=60" -XPOST http://localhost:8090/v1/sql -d 'SE
 curl -H "cache-control: only-if-cached" -XPOST http://localhost:8090/v1/sql -d 'SELECT 1'
 ```
 
-These send raw SQL, which `/v1/sql` reads as the query. Keep that form when adding headers: a JSON body
-needs exactly `Content-Type: application/json` and a `parameters` field (`[]` when unused), and
-`{"sql": "..."}` alone returns `400 Invalid JSON: missing field 'parameters'`.
+These send raw SQL, which `/v1/sql` reads as the query. Keep that form when adding headers: before
+v2.4.4 a JSON body needs exactly `Content-Type: application/json` and a `parameters` field (`[]` when
+unused), and `{"sql": "..."}` alone returns `400 Invalid JSON: missing field 'parameters'`.
 
 ### Spice CLI
 
@@ -209,21 +211,18 @@ Connection conn = DriverManager.getConnection("jdbc:arrow-flight-sql://localhost
 
 ## Custom Cache Keys
 
-Set the `Spice-Cache-Key` header to share cache entries across semantically equivalent but syntactically different queries. Valid keys: up to 128 alphanumeric characters plus `-` and `_`. Custom keys take precedence over `cache_key_type`.
+Set the `Spice-Cache-Key` header to give requests their own cache entries. Valid keys: up to 128 alphanumeric characters plus `-` and `_`. Custom keys take precedence over `cache_key_type`.
+
+**Changed in v2.4.4**: the key partitions the cache and never replaces the query. An entry matches only the same key, the same SQL text, and the same parameter values, even with `cache_key_type: plan`. Different SQL under one key is a `MISS`, and the same SQL under two keys gets two entries.
 
 ```bash
-# First query — cache MISS
-curl -XPOST http://localhost:8090/v1/sql \
-  -H "spice-cache-key: users_spiceai" \
-  -d "select * from users where org_id = 1;"
-
-# Different query, same cache key — cache HIT
-curl -XPOST http://localhost:8090/v1/sql \
-  -H "spice-cache-key: users_spiceai" \
-  -d "select * from users where split_part(email, '@', 2) = 'spice.ai';"
+# Same key, same SQL — the second request is a HIT
+curl -XPOST http://localhost:8090/v1/sql -H "spice-cache-key: team_a" -d "select * from users where org_id = 1;"
+# Another key, same SQL — MISS, stored as its own entry
+curl -XPOST http://localhost:8090/v1/sql -H "spice-cache-key: team_b" -d "select * from users where org_id = 1;"
 ```
 
-> **Warning**: Ensure queries sharing a cache key are truly semantically equivalent. The runtime will return the cached result regardless of the actual query.
+> **Warning (v2.4.3 and earlier)**: requests that share a key share one entry, whatever their SQL or parameter values, so a different query under the same key returns the first query's rows. Use a key only for queries that return the same result.
 
 ## Response Headers
 
@@ -241,6 +240,8 @@ Responses include a header indicating cache status:
 | `BYPASS`   | Cache bypassed (e.g., `cache-control: no-cache`)     |
 | `STALE`    | Stale entry served while revalidating                |
 | _(absent)_ | Cache did not apply (disabled or system table query) |
+
+(v2.4.4+) HTTP and Flight responses also carry `Spice-Instance-Id`, and a cached result carries `Age`, in seconds.
 
 ## Monitoring / Metrics
 
