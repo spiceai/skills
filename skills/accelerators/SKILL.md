@@ -13,7 +13,7 @@ Written for **Spice v2.4.x** (checked against v2.4.4). Check the user's runtime 
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
-- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
+- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs (see [Documentation](#documentation)). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
 - **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.4.
 
 | Old | Change | Use instead |
@@ -278,11 +278,11 @@ When using `mode: memory` (default), the dataset is loaded into RAM. Ensure suff
 
 ## Documentation
 
-- [Data Accelerators](https://spiceai.org/docs/components/data-accelerators)
-- [Spice Cayenne](https://spiceai.org/docs/components/data-accelerators/cayenne)
-- [DuckDB](https://spiceai.org/docs/components/data-accelerators/duckdb)
-- [Datasets Reference](https://spiceai.org/docs/reference/spicepod/datasets)
-- [Data Refresh](https://spiceai.org/docs/features/data-acceleration/data-refresh)
-- [Indexes](https://spiceai.org/docs/features/data-acceleration/indexes)
-- [Performance Tuning](https://spiceai.org/docs/reference/performance-tuning)
-- [Memory Management](https://spiceai.org/docs/reference/memory)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Data accelerators](https://spiceai.org/docs/components/data-accelerators), [Spice Cayenne](https://spiceai.org/docs/components/data-accelerators/cayenne), [DuckDB](https://spiceai.org/docs/components/data-accelerators/duckdb), [Datasets reference](https://spiceai.org/docs/reference/spicepod/datasets), [Data refresh](https://spiceai.org/docs/features/data-acceleration/data-refresh), [Indexes](https://spiceai.org/docs/features/data-acceleration/indexes), [Performance tuning](https://spiceai.org/docs/reference/performance-tuning), [Memory](https://spiceai.org/docs/reference/memory)
+- **Recipes**: [Cayenne](https://github.com/spiceai/cookbook/tree/trunk/cayenne) (v2.0+), [Partitioning](https://github.com/spiceai/cookbook/tree/trunk/acceleration/partitioning) (v2.0+), [Indexes](https://github.com/spiceai/cookbook/tree/trunk/acceleration/indexes) (v2.3.2+)
+- **Use cases and guides**: [Analytics on operational data](https://spice.ai/use-case/analytics), [What is data acceleration](https://spice.ai/learn/data-acceleration), [Vortex](https://spice.ai/learn/vortex), [DataFusion vs DuckDB](https://spice.ai/learn/apache-datafusion-vs-duckdb)
+- **Cloud and Enterprise**: [Data acceleration](https://spice.ai/docs/features/data-acceleration)

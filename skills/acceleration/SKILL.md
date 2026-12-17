@@ -15,7 +15,7 @@ Written for **Spice v2.4.x** (checked against v2.4.4). Check the user's runtime 
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
-- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
+- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs (see [Documentation](#documentation)). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
 - **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.4.
 
 | Old | Change | Use instead |
@@ -52,12 +52,12 @@ datasets:
 
 | Engine     | Best for                                        | Modes                  | Status            |
 | ---------- | ----------------------------------------------- | ---------------------- | ----------------- |
-| `arrow`    | Small datasets (<1 GB), lowest latency          | memory                 | Stable            |
-| `duckdb`   | 1-10 GB, complex SQL (window functions, CTEs)   | memory, file           | Stable            |
+| `arrow`    | Small datasets (<1 GB), lowest latency          | memory                 | Deprecated        |
+| `duckdb`   | 1-10 GB, complex SQL (window functions, CTEs)   | memory, file           | Deprecated        |
 | `cayenne`  | 10 GB and above (up to 1+ TB), point lookups    | memory (v2.2.0+), file | Stable            |
-| `sqlite`   | Simple queries, low resource usage              | memory, file           | Release Candidate |
-| `turso`    | Async operations, concurrent workloads          | memory, file           | Beta              |
-| `postgres` | Existing PostgreSQL infra (Spice.ai Enterprise) | N/A (attached)         | Release Candidate |
+| `sqlite`   | Simple queries, low resource usage              | memory, file           | Deprecated        |
+| `turso`    | Async operations, concurrent workloads          | memory, file           | Deprecated        |
+| `postgres` | Existing PostgreSQL infra (Spice.ai Enterprise) | N/A (attached)         | Deprecated        |
 
 File-backed engines also accept `file_create` and `file_update` modes, plus `storage_profile` tuning. For
 choosing between engines (e.g. Cayenne vs DuckDB) and engine-specific parameters, see accelerators.
@@ -327,10 +327,11 @@ When using `mode: memory` (default), the dataset is loaded into RAM. Ensure suff
 
 ## Documentation
 
-- [Data Acceleration](https://spiceai.org/docs/features/data-acceleration)
-- [Data Accelerators](https://spiceai.org/docs/components/data-accelerators)
-- [Refresh Modes](https://spiceai.org/docs/features/data-acceleration/refresh-modes)
-- [Retention](https://spiceai.org/docs/features/data-acceleration/data-refresh#retention-policy)
-- [Constraints](https://spiceai.org/docs/features/data-acceleration/constraints)
-- [Indexes](https://spiceai.org/docs/features/data-acceleration/indexes)
-- [Snapshots](https://spiceai.org/docs/features/data-acceleration/snapshots)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Data acceleration](https://spiceai.org/docs/features/data-acceleration), [Accelerators](https://spiceai.org/docs/components/data-accelerators), [Refresh modes](https://spiceai.org/docs/features/data-acceleration/refresh-modes), [CDC](https://spiceai.org/docs/features/cdc), [Retention](https://spiceai.org/docs/features/data-acceleration/data-refresh#retention-policy), [Constraints](https://spiceai.org/docs/features/data-acceleration/constraints), [Indexes](https://spiceai.org/docs/features/data-acceleration/indexes), [Snapshots](https://spiceai.org/docs/features/data-acceleration/snapshots)
+- **Recipes**: [Data refresh](https://github.com/spiceai/cookbook/tree/trunk/acceleration/data-refresh) (v2.0+), [PostgreSQL CDC](https://github.com/spiceai/cookbook/tree/trunk/postgres/cdc) (v2.4+), [MySQL CDC](https://github.com/spiceai/cookbook/tree/trunk/mysql/cdc) (v2.2.0+), [Snapshots](https://github.com/spiceai/cookbook/tree/trunk/acceleration/snapshots) (v2.4+)
+- **Use cases and guides**: [Analytics on operational data](https://spice.ai/use-case/analytics), [What is data acceleration](https://spice.ai/learn/data-acceleration), [Change data capture](https://spice.ai/learn/change-data-capture), [Caching vs acceleration](https://spice.ai/learn/caching-vs-data-acceleration)
+- **Cloud and Enterprise**: [Data acceleration](https://spice.ai/docs/features/data-acceleration), [Replication and CDC](https://spice.ai/docs/features/database-replication-and-cdc)

@@ -8,7 +8,8 @@ description: Start here to get Spice.ai working end to end — take a directory 
 Spice is an open-source SQL query, search, and LLM-inference engine written in Rust. It federates
 queries across 30+ data sources, accelerates data locally, and integrates search and AI — all
 configured declaratively in YAML. It is not a replacement for a transactional database or a data
-warehouse; it is the operational data and AI layer between applications and their data.
+warehouse; it is the operational data and AI layer between applications and their data. When the user is
+still deciding whether Spice suits their problem, start with use-case instead.
 
 This skill is the entry point: it takes the user from an empty directory to a runtime serving rows
 from a real dataset, then hands off to the specialist skills. A helper, `scripts/spice-local.sh` in
@@ -30,7 +31,7 @@ Written for **Spice v2.4.x** (checked against v2.4.4). Check the user's runtime 
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
-- **Older runtime**: don't recommend a newer feature — use configuration supported by that version or explain the user-managed upgrade prerequisite — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
+- **Older runtime**: don't recommend a newer feature — use configuration supported by that version or explain the user-managed upgrade prerequisite — and read that release line's docs (see [Documentation](#documentation)). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
 - **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.4.
 
 | Old | Change | Use instead |
@@ -385,8 +386,11 @@ see cloud). See spicepod for sharded and tiered deployments.
 
 ## Documentation
 
-- [Getting Started](https://spiceai.org/docs/getting-started)
-- [Installation](https://spiceai.org/docs/installation)
-- [Spicepod Reference](https://spiceai.org/docs/reference/spicepod)
-- [CLI Reference](https://spiceai.org/docs/cli/reference)
-- [API Reference](https://spiceai.org/docs/api)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Getting started](https://spiceai.org/docs/getting-started), [Installation](https://spiceai.org/docs/installation), [Spicepod reference](https://spiceai.org/docs/reference/spicepod), [CLI reference](https://spiceai.org/docs/cli/reference), [API reference](https://spiceai.org/docs/api)
+- **Recipes**: [Local files](https://github.com/spiceai/cookbook/tree/trunk/file) (v1.0+), [Federated SQL query](https://github.com/spiceai/cookbook/tree/trunk/federation) (v1.0+), [Cayenne acceleration](https://github.com/spiceai/cookbook/tree/trunk/cayenne) (v2.0+)
+- **Use cases and guides**: [Query across sources](https://spice.ai/use-case/query-across-sources), [Agent data serving](https://spice.ai/use-case/agent-data-serving), [All guides](https://spice.ai/learn)
+- **Cloud and Enterprise**: [Get started on Spice Cloud](https://spice.ai/docs/cloud/getting-started/get-started)

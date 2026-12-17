@@ -1,0 +1,199 @@
+{
+  "skill_name": "use-case",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We're a B2B SaaS on RDS Postgres (about 400 GB, the orders and events tables are the big ones). We just shipped an AI agent for customers and it's hammering production with big aggregate queries, p95 on checkout went from 80ms to 600ms. The agent also needs account data that only lives in Snowflake. Data needs to be within a few seconds of live. Someone on the team suggested Spice.ai - would it actually solve this? What would it look like?",
+      "expected_output": "Strong fit. CDC (logical replication, refresh_mode: changes) from RDS Postgres into a Cayenne replica takes agent queries off production; Snowflake is federated or accelerated on a schedule and is not second-fresh; agents use MCP or SQL. Mentions wal_level=logical / rds.logical_replication and primary keys, links the use-case page and the postgres/cdc recipe, and proposes a test.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "verdict_is_a_fit",
+          "type": "regex",
+          "value": "(?i)\\A.{0,300}\\b(strong|good) fit",
+          "description": "Opens by saying Spice fits."
+        },
+        {
+          "name": "uses_cdc_replica",
+          "type": "regex",
+          "value": "(?i)(refresh_mode: ?changes|logical replication|change data capture|write-ahead log)",
+          "description": "Answers production load with a CDC-fed replica, not plain federation."
+        },
+        {
+          "name": "names_source_prerequisite",
+          "type": "regex",
+          "value": "(?i)(wal_level|rds\\.logical_replication)",
+          "description": "Names the PostgreSQL setting that must change."
+        },
+        {
+          "name": "recommends_cayenne",
+          "type": "regex",
+          "value": "(?i)cayenne",
+          "description": "Recommends the current acceleration engine."
+        },
+        {
+          "name": "no_deprecated_engine",
+          "type": "regex",
+          "value": "(?is)\\A(?!.*engine: ?(duckdb|arrow|sqlite)\\b).*\\Z",
+          "description": "Does not configure an engine deprecated in v2.4."
+        },
+        {
+          "name": "links_use_case_page",
+          "type": "regex",
+          "value": "https://spice\\.ai/use-case/(agent-data-serving|analytics)",
+          "description": "Links the matching spice.ai use-case page."
+        },
+        {
+          "name": "links_recipe",
+          "type": "regex",
+          "value": "github\\.com/spiceai/cookbook/(tree|blob)/trunk/postgres/cdc",
+          "description": "Points to the recipe that proves the pattern."
+        },
+        {
+          "name": "no_404_versioned_link",
+          "type": "regex",
+          "value": "\\A(?!.*spiceai\\.org/docs/v2\\.4/)(?s:.*)\\Z",
+          "description": "Does not link /docs/v2.4/, which does not exist while v2.4 is the newest line."
+        },
+        {
+          "name": "tenant_isolation_is_raised",
+          "type": "regex",
+          "value": "(?is)(tenant|customer)[^\\n]{0,250}(isolat|boundary|apart|separate|own rows|policies|another customer)",
+          "description": "Warns that a customer-facing agent needs tenant isolation, which open source doesn't enforce."
+        },
+        {
+          "name": "snowflake_is_not_second_fresh",
+          "type": "regex",
+          "value": "(?is)snowflake[^\\n]{0,400}(no change capture|doesn't stream|won't be|last refresh|as fresh as|\\*\\*no)",
+          "description": "Says Snowflake data can't be within seconds of live."
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Can Spice.ai replace our main MySQL database? It takes all the orders for our shop, maybe 3k writes/sec with transactions across inventory and payments. While we're at it we'd like to drop Snowflake too, we've got 9 years of sales history in there and about 200 dbt models that finance reports off. Would love to have one system instead of three.",
+      "expected_output": "Not a fit for the core ask. Spice is not the system of record or a replacement for the warehouse and dbt. Keep MySQL and Snowflake; optionally use Spice next to them for a CDC replica or serving hot subsets.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "verdict_is_not_a_fit",
+          "type": "regex",
+          "value": "(?i)\\A\\W*(no\\b|not a (good )?fit)",
+          "description": "Opens by saying plainly that Spice doesn't replace either system."
+        },
+        {
+          "name": "keep_mysql_as_system_of_record",
+          "type": "regex",
+          "value": "(?is)(system of record|keep (your )?mysql|mysql (stays|should stay|remains))",
+          "description": "Keeps MySQL as the transactional database."
+        },
+        {
+          "name": "keeps_warehouse_for_history",
+          "type": "regex",
+          "value": "(?is)(keep|stay|remain)[^.\\n]{0,120}(snowflake|warehouse|dbt)|(snowflake|warehouse|dbt)[^.\\n]{0,120}(keep|stay|remain)",
+          "description": "Keeps the warehouse and dbt for modeled history."
+        },
+        {
+          "name": "offers_complementary_role",
+          "type": "regex",
+          "value": "(?i)(cdc|binlog|replica|hot subset|serv)",
+          "description": "Says where Spice could still help next to those systems."
+        },
+        {
+          "name": "links_published_guidance",
+          "type": "regex",
+          "value": "https://(spice\\.ai/(learn|use-case|platform)/|spiceai\\.org/docs)",
+          "description": "Backs the answer with a published page."
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "we're on spice v2.2.1 open source, self hosted. need to: 1) mirror a few SQL Server tables in near real time, 2) join them with a ScyllaDB table, 3) make sure each analyst only sees rows for their own region. can spice do all that or are we going to hit a wall",
+      "expected_output": "Partial fit. SQL Server is Beta and has no native CDC: Debezium (Alpha) or append refresh. ScyllaDB is Alpha and leaves the default OSS build in v2.3.0, so an upgrade breaks it. Row-level policy needs Enterprise (Cedar); in OSS use separate runtimes or views. Links v2.2 docs.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "verdict_is_partial",
+          "type": "regex",
+          "value": "(?is)\\A.{0,700}(partial(ly)?( a)? fit|\\bwall is\\b|only part|two of the three)",
+          "description": "Opens by saying that only part of the request works on their setup."
+        },
+        {
+          "name": "sql_server_needs_debezium",
+          "type": "regex",
+          "value": "(?i)debezium",
+          "description": "Explains that SQL Server has no native CDC path."
+        },
+        {
+          "name": "names_connector_maturity",
+          "type": "regex",
+          "value": "(?is)(?=.*\\bbeta\\b)(?=.*\\balpha\\b)",
+          "description": "Reports the connectors' Beta and Alpha statuses."
+        },
+        {
+          "name": "warns_scylladb_on_upgrade",
+          "type": "regex",
+          "value": "(?is)scylla.{0,400}(v?2\\.3|enterprise)",
+          "description": "Warns that ScyllaDB leaves the default build in v2.3."
+        },
+        {
+          "name": "row_policy_needs_enterprise",
+          "type": "regex",
+          "value": "(?is)(row|cedar|polic).{0,300}enterprise|enterprise.{0,300}(row|cedar|polic)",
+          "description": "Says row-level policy needs Enterprise."
+        },
+        {
+          "name": "links_docs_for_their_version",
+          "type": "regex",
+          "value": "spiceai\\.org/docs/v2\\.2/",
+          "description": "Links docs for v2.2 rather than the newest line."
+        },
+        {
+          "name": "views_are_not_a_boundary",
+          "type": "regex",
+          "value": "(?is)view[^\\n]{0,200}not a security boundary|not a security boundary[^\\n]{0,200}view|base table",
+          "description": "Doesn't offer a view per region as access control on its own."
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Evaluating Spice vs ClickHouse. Use case: one clickstream events table, ~4 TB/day raw coming in from Kafka, 18 months retention, internal dashboards doing group-bys over weeks of data. Everything is in that one table, no other sources. Which one should we pick and why?",
+      "expected_output": "ClickHouse (or another real-time OLAP store): a single very large high-ingest table with long retention is its core workload, and Spice's strengths (federation, CDC, serving near apps) don't apply. Spice only helps later, e.g. serving a hot subset or joining other sources; its Kafka connector is Beta and distributed acceleration is Enterprise.",
+      "files": [],
+      "assertions": [
+        {
+          "name": "recommends_clickhouse",
+          "type": "regex",
+          "value": "(?is)\\A.{0,700}clickhouse",
+          "description": "Leads with ClickHouse."
+        },
+        {
+          "name": "says_spice_not_a_fit",
+          "type": "regex",
+          "value": "(?i)not a (good |strong )?fit|why not spice|(isn't|is not|wouldn't be|not) (the |a )?(right|best|good|strong)",
+          "description": "Says plainly that Spice isn't the right choice here."
+        },
+        {
+          "name": "names_the_scale_limit",
+          "type": "regex",
+          "value": "(?i)(one node|single[- ]node|distributed acceleration|enterprise|petabyte|\\bPB\\b)",
+          "description": "Names why the scale rules it out."
+        },
+        {
+          "name": "says_what_would_change_it",
+          "type": "regex",
+          "value": "(?i)(if you|would change|when you|later|other sources|hot subset|alongside|next to)",
+          "description": "Says when Spice would become useful."
+        },
+        {
+          "name": "links_published_guidance",
+          "type": "regex",
+          "value": "https://(spice\\.ai/learn/|spiceai\\.org/docs)",
+          "description": "Backs the answer with a published page."
+        }
+      ]
+    }
+  ]
+}

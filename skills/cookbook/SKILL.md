@@ -240,5 +240,16 @@ When the user asks, or when they only wanted a check:
 
 ## Related skills
 
-setup (installation prerequisites and CLI), spicepod (manifests), connectors and datasets
+use-case (whether Spice fits a problem, and the recipe that proves it), setup (installation prerequisites and CLI), spicepod (manifests), connectors and datasets
 (sources), secrets (secret stores), models and chat (LLMs), search (search recipes).
+
+## Documentation
+
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Getting started](https://spiceai.org/docs/getting-started), [Use cases](https://spiceai.org/docs/use-cases), [CLI reference](https://spiceai.org/docs/cli/reference)
+- **Recipes**: [spiceai/cookbook](https://github.com/spiceai/cookbook), or the [rendered index](https://spiceai.org/cookbook)
+- **Use cases and guides**: [Query across sources](https://spice.ai/use-case/query-across-sources), [Agent data serving](https://spice.ai/use-case/agent-data-serving), [All guides](https://spice.ai/learn)
+- **Cloud and Enterprise**: [Get started on Spice Cloud](https://spice.ai/docs/cloud/getting-started/get-started)

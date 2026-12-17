@@ -40,6 +40,12 @@ with `skills/setup/scripts/spice-local.sh`, then hands off:
 setup → spicepod, secrets → connectors + datasets → acceleration, accelerators, cache, search, models, chat, sql, sdk
 ```
 
+`use-case` comes before all of them when the question is still "can Spice solve this?". It matches the
+problem to a pattern, tests it against known limits, and checks connector statuses and links for the
+user's version with `skills/use-case/scripts/spice-docs.sh`. It ends in a verdict (strong, partial, or not
+a fit), the smallest test that would prove it, and a hand-off to `cookbook`, `setup`, or `launch`. A "no"
+is a valid result: don't soften `references/limits.md` into marketing copy.
+
 `launch` is the Spice.ai Cloud counterpart: it takes a scenario to a deployed, verified, monitored
 project with `skills/launch/scripts/spice-launch.sh` — login (a device code; sign-up included) →
 create or fork → secrets (linking org secrets) → deploy (confirming the endpoint serves the new
@@ -99,11 +105,18 @@ the user's version:
 - **Inline markers**: unmarked content applies to v2.0.0 and later. Mark later additions `(v2.2.0+)`
   and changes `**Removed in v2.0.0**`, `**Deprecated in v2.2.0**`, `**Breaking in v2.3.0**`, using the
   patch release where the change shipped.
+- **`## Documentation` section** at the end: the versioned-docs rule, then runtime docs, cookbook recipes
+  with their minimum version, spice.ai use cases and `spice.ai/learn` guides, and Cloud docs. Copy an
+  existing one. The rule exists because the newest line is served at `/docs/...` and its `/docs/vX.Y/...`
+  path is a 404 until the next minor ships; earlier lines are at `/docs/vX.Y/...`. Link Cloud and Enterprise
+  docs at `https://spice.ai/docs/...`, where `docs.spice.ai` redirects. `make check-versions` enforces the
+  section, and `make check-links` loads every link (it needs network access, so CI doesn't run it).
 - **Sources**: date changes from release notes (`https://spiceai.org/releases/v2.3.1`; v2.0.0 is
   `/releases/v2.0-stable`) and versioned docs (`https://spiceai.org/docs/v2.2/...`). Never cite
   `/docs/next/` — it tracks trunk, not a release.
 - **On a new Spice release**: bump every plugin manifest, update each skill's `checked against`
   release (and the target line when the minor changes), add markers for new features, and move newly
-  removed or deprecated config into the table. Include `.github/plugin/marketplace.json` when
+  removed or deprecated config into the table. Update the line and the example path in each
+  `## Documentation` rule, refresh connector and model statuses, then run `make check-links`. Include `.github/plugin/marketplace.json` when
   updating catalogs. `make check-versions` verifies the manifests agree and
   each skill names the plugin's release line and exact version.

@@ -13,7 +13,7 @@ Manage Spice.ai Cloud resources through the Management API (control plane) at `h
 
 Written against the Spice.ai Cloud Management API checked on October 6, 2026, for projects running **Spice v2.4.x** (checked against v2.4.4). Two versions matter:
 
-- **The project's runtime**: each deployment resolves the runtime from the project's `update_channel` (`stable`, `preview`, `nightly`) and `version` range unless `image_tag` pins it. Stable can trail the latest OSS release, so check `GET /v1/projects/{projectId}` and the [changelog](https://docs.spice.ai/changelog) before recommending a runtime feature. Cloud APIs have runtime minimums — the MCP API needs v2.0.0+ and `/v1/nsql` needs v2.1.0+.
+- **The project's runtime**: each deployment resolves the runtime from the project's `update_channel` (`stable`, `preview`, `nightly`) and `version` range unless `image_tag` pins it. Stable can trail the latest OSS release, so check `GET /v1/projects/{projectId}` and the [changelog](https://spice.ai/docs/changelog) before recommending a runtime feature. Cloud APIs have runtime minimums — the MCP API needs v2.0.0+ and `/v1/nsql` needs v2.1.0+.
 - **The API surface**: Cloud API changes are dated by the changelog month, not by a runtime release.
 
 | Old | Change | Use instead |
@@ -35,7 +35,7 @@ Keep project, deployment, region, monitor, secret, API-key, and member identifie
 both interfaces. Use the active organization only after checking it matches the user's target.
 Runtime SQL, search, and model inference use project endpoints and project API keys; route those
 tasks to `sql`, `search`, `chat`, or `sdk`. SDK runtime clients do not replace the Management API.
-See the [Cloud CLI reference](https://spiceai.org/docs/cli/reference/cloud) and [Cloud API overview](https://docs.spice.ai/api).
+See the [Cloud CLI reference](https://spiceai.org/docs/cli/reference/cloud) and [Cloud API overview](https://spice.ai/docs/cloud/api).
 
 ## Authentication
 
@@ -146,7 +146,7 @@ curl -X PUT https://api.spice.ai/v1/projects/{projectId} \
 
 Updatable fields: `description`, `visibility`, `production_branch`, `tags`, `spicepod` (YAML string or JSON object), `update_channel` (`stable` | `preview` | `nightly`), `version` (runtime semver range, e.g. `2.x`), `image_tag`, `replicas`, `resources`, `executor`, `region`, `cluster_name`, `storage_size_gb` (**deprecated:** `storage_claim_size_gb`).
 
-- Without an `image_tag` pin, each deployment resolves the runtime from `update_channel` and the `version` range. Stable can trail the latest OSS release — the [changelog](https://docs.spice.ai/changelog) lists the runtime each channel runs, so check it before relying on a new runtime feature.
+- Without an `image_tag` pin, each deployment resolves the runtime from `update_channel` and the `version` range. Stable can trail the latest OSS release — the [changelog](https://spice.ai/docs/changelog) lists the runtime each channel runs, so check it before relying on a new runtime feature.
 - `image_tag` pins the runtime. It requires the Enterprise plan (`403 image_tag_requires_enterprise`) and must be a published version for the channel (`400 invalid_stable_image_tag`). Send `null` to clear a pin.
 - `replicas` and `resources` are capped by plan limits (`GET /v1/limits`).
 
@@ -488,4 +488,11 @@ When presenting management API results: show project IDs/names in a table; for a
 
 ## Documentation
 
-[Management API](https://docs.spice.ai/api/management-api/management) · [OpenAPI](https://api.spice.ai/openapi.json) · [Runtime API](https://docs.spice.ai/api) · [Changelog](https://docs.spice.ai/changelog) · [spice.ai](https://spice.ai)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Cloud CLI](https://spiceai.org/docs/cli/reference/cloud), [Spicepod reference](https://spiceai.org/docs/reference/spicepod), [Cloud Connect](https://spiceai.org/docs/deployment/cloud/cloud-connect)
+- **Recipes**: [Spice Cloud datasets](https://github.com/spiceai/cookbook/tree/trunk/spiceai) (v2.0+)
+- **Use cases and guides**: [Isolated agent stacks](https://spice.ai/use-case/isolated-agent-data-stacks), [Management, control, and data planes](https://spice.ai/learn/management-control-and-data-planes)
+- **Cloud and Enterprise**: [Management API](https://spice.ai/docs/cloud/api/management), [Runtime API](https://spice.ai/docs/cloud/api), [Changelog](https://spice.ai/docs/changelog), [OpenAPI](https://api.spice.ai/openapi.json)
