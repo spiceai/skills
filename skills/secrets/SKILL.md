@@ -13,7 +13,7 @@ Written for **Spice v2.4.x** (checked against v2.4.4). Check the user's runtime 
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
-- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
+- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs (see [Documentation](#documentation)). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
 - **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.4.
 
 | Old | Change | Use instead |
@@ -143,10 +143,11 @@ secrets:
 
 ## Documentation
 
-- [Secret Stores](https://spiceai.org/docs/components/secret-stores)
-- [Environment Secret Store](https://spiceai.org/docs/components/secret-stores/env)
-- [Kubernetes Secret Store](https://spiceai.org/docs/components/secret-stores/kubernetes)
-- [AWS Secrets Manager](https://spiceai.org/docs/components/secret-stores/aws-secrets-manager)
-- [Azure Key Vault](https://spiceai.org/docs/components/secret-stores/azure-keyvault)
-- [HashiCorp Vault](https://spiceai.org/docs/components/secret-stores/hashicorp-vault)
-- [Keyring Secret Store](https://spiceai.org/docs/components/secret-stores/keyring)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Secret stores](https://spiceai.org/docs/components/secret-stores), [Environment](https://spiceai.org/docs/components/secret-stores/env), [Kubernetes](https://spiceai.org/docs/components/secret-stores/kubernetes), [AWS Secrets Manager](https://spiceai.org/docs/components/secret-stores/aws-secrets-manager), [Azure Key Vault](https://spiceai.org/docs/components/secret-stores/azure-keyvault), [HashiCorp Vault](https://spiceai.org/docs/components/secret-stores/hashicorp-vault), [Keyring](https://spiceai.org/docs/components/secret-stores/keyring)
+- **Recipes**: [API key auth](https://github.com/spiceai/cookbook/tree/trunk/api_key) (v1.0+), [TLS](https://github.com/spiceai/cookbook/tree/trunk/tls) (v1.0+)
+- **Use cases and guides**: [Isolated agent stacks](https://spice.ai/use-case/isolated-agent-data-stacks), [Workload identity federation](https://spice.ai/learn/workload-identity-federation), [Encryption in transit and at rest](https://spice.ai/learn/encryption-in-transit-and-at-rest)
+- **Cloud and Enterprise**: [Management API](https://spice.ai/docs/cloud/api/management)

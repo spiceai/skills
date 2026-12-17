@@ -70,7 +70,7 @@ prerequisite for this skill. Do not fetch and execute installers or repository b
 
 SDK feature parity is not assumed. If a method is absent in the installed version, explain that
 limit and use a documented runtime HTTP call when appropriate. Do not silently upgrade the client.
-For Cloud NSQL, check the runtime minimum of **v2.1.0+** in the [Cloud API documentation](https://docs.spice.ai/api).
+For Cloud NSQL, check the runtime minimum of **v2.1.0+** in the [Cloud API documentation](https://spice.ai/docs/cloud/api).
 
 ## SQL examples
 
@@ -115,7 +115,11 @@ Do not retry writes, refreshes, or other mutations as if they were read-only que
 
 ## Documentation
 
-- [Official SDK overview](https://spiceai.org/docs/sdks)
-- [Runtime API reference](https://spiceai.org/docs/api)
-- [Cloud runtime and Management APIs](https://docs.spice.ai/api)
-- [Runtime releases](https://spiceai.org/releases)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [SDK overview](https://spiceai.org/docs/sdks), [Runtime API reference](https://spiceai.org/docs/api), [ADBC](https://spiceai.org/docs/api/adbc), [JDBC](https://spiceai.org/docs/api/jdbc), [Runtime releases](https://spiceai.org/releases)
+- **Recipes**: [Python](https://github.com/spiceai/cookbook/tree/trunk/client-sdk/spicepy-sdk-sample) (v1.0+), [JavaScript](https://github.com/spiceai/cookbook/tree/trunk/client-sdk/spice.js-sdk-sample) (v1.0+), [Go](https://github.com/spiceai/cookbook/tree/trunk/client-sdk/gospice-sdk-sample) (v1.0+), [Rust](https://github.com/spiceai/cookbook/tree/trunk/client-sdk/spice-rs-sdk-sample) (v1.0+), [Java](https://github.com/spiceai/cookbook/tree/trunk/client-sdk/spice-java-sdk-sample) (v1.0+), [.NET](https://github.com/spiceai/cookbook/tree/trunk/client-sdk/spice-dotnet-sdk-sample) (v1.0+)
+- **Use cases and guides**: [Agent data serving](https://spice.ai/use-case/agent-data-serving), [Query latency at scale](https://spice.ai/learn/database-query-latency-at-scale), [Apache Arrow](https://spice.ai/learn/apache-arrow)
+- **Cloud and Enterprise**: [Cloud APIs](https://spice.ai/docs/cloud/api), [SDKs](https://spice.ai/docs/sdks)

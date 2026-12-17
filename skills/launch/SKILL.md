@@ -8,7 +8,7 @@ description: Launch a Spice.ai project on Spice.ai Cloud end to end from a plain
 Turn a scenario — "agents need our Snowflake, Postgres, and S3 data, with OpenAI models" — into a
 Spice.ai Cloud project that is designed, deployed, tested, monitored, and documented. The result
 is something a team can demo, evaluate, or run in production, not a config file that merely
-validates.
+validates. If it is still unclear whether Spice fits the scenario, settle that first with use-case.
 
 Spice.ai Cloud is the target: Spice runs the runtime, so the user needs only a Spice.ai account and
 sources reachable from the internet. `login` signs them in, or up, with a device code; nobody pastes
@@ -51,11 +51,10 @@ tested in October 2026. What to check:
 - **The project's runtime**: Cloud resolves it from the project's channel (`stable` by default here).
   `deploy` reports the `image_tag` it ran, e.g. `2.3.2-enterprise-models`, and `spiced --version` is
   irrelevant to Cloud. Stable can trail the newest OSS release, so check the
-  [changelog](https://docs.spice.ai/changelog) before relying on a feature newer than v2.3.2. Not the
+  [changelog](https://spice.ai/docs/changelog) before relying on a feature newer than v2.3.2. Not the
   runtime version: `version: v2` in `spicepod.yaml` or SQL `version()`.
 - **Markers**: unmarked content applies to v2.0.0 and later; later additions are marked `(vX.Y.Z+)`.
-  On an older runtime, use that line's docs (`https://spiceai.org/docs/v2.2/...`; v2.3 is the
-  current, unversioned `https://spiceai.org/docs/...`), never `/docs/next/`.
+  On an older runtime, use that line's docs (see [Documentation](#documentation)).
 
 | Old | Change | Use instead |
 | --- | --- | --- |
@@ -422,8 +421,12 @@ rollbacks, channel and version pinning, and capacity.
 
 ## Documentation
 
-- [Spice.ai Cloud](https://docs.spice.ai) and its [Management API](https://docs.spice.ai/api/management-api/management) ([OpenAPI](https://api.spice.ai/openapi.json))
-- [Cloud CLI reference](https://spiceai.org/docs/cli/reference/cloud)
-- [Spicepod reference](https://spiceai.org/docs/reference/spicepod) and [runtime settings](https://spiceai.org/docs/reference/spicepod/runtime)
-- [Data connectors](https://spiceai.org/docs/components/data-connectors), [models](https://spiceai.org/docs/components/models), [MCP](https://spiceai.org/docs/features/large-language-models/mcp)
-- Related skills: setup (local first run), cloud (individual Cloud API operations), terraform (infrastructure as code), connectors, models, chat, search, secrets
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Cloud CLI](https://spiceai.org/docs/cli/reference/cloud), [Spicepod reference](https://spiceai.org/docs/reference/spicepod), [Runtime settings](https://spiceai.org/docs/reference/spicepod/runtime), [Data connectors](https://spiceai.org/docs/components/data-connectors), [Models](https://spiceai.org/docs/components/models), [MCP](https://spiceai.org/docs/features/large-language-models/mcp)
+- **Recipes**: [Spice as an MCP server](https://github.com/spiceai/cookbook/tree/trunk/mcp-server) (v2.0+), [Federated SQL query](https://github.com/spiceai/cookbook/tree/trunk/federation) (v1.0+), [Text-to-SQL](https://github.com/spiceai/cookbook/tree/trunk/text-to-sql) (v2.0+)
+- **Use cases and guides**: [Agent data serving](https://spice.ai/use-case/agent-data-serving), [Analytics on operational data](https://spice.ai/use-case/analytics), [Isolated agent stacks](https://spice.ai/use-case/isolated-agent-data-stacks), [AI agent data access](https://spice.ai/learn/ai-agent-data-access)
+- **Cloud and Enterprise**: [Platform docs](https://spice.ai/docs), [Management API](https://spice.ai/docs/cloud/api/management), [Changelog](https://spice.ai/docs/changelog), [OpenAPI](https://api.spice.ai/openapi.json)
+- **Related skills**: setup (local first run), cloud (individual Cloud API operations), terraform (infrastructure as code), connectors, models, chat, search, secrets

@@ -46,16 +46,15 @@ Use this skill for SQL authoring, execution, and text-to-SQL. Keep the user's se
 | Runtime NSQL | `POST /v1/nsql` when the user wants the runtime's configured model to generate SQL |
 | SDK | Use the installed client's SQL method and parameter binding; see `sdk` |
 
-`/v1/sql` reads the body as raw SQL unless `Content-Type` is exactly `application/json`. A JSON body
-must carry `parameters`: `{"sql": "SELECT * FROM t WHERE id = $1", "parameters": [42]}`, named
-`:id` with `{"id": 42}`, or `[]` when unused. `{"sql": "..."}` alone returns
-`400 Invalid JSON: missing field 'parameters'`, and `application/json; charset=utf-8` sends the JSON
-text to the SQL parser. Bind user-supplied values as parameters rather than splicing them into SQL.
+`/v1/sql` reads the body as raw SQL unless `Content-Type` is `application/json` (v2.4.4+: any case,
+with or without `; charset=utf-8`). A JSON body binds `{"sql": "SELECT * FROM t WHERE id = $1",
+"parameters": [42]}`, or named `:id` with `{"id": 42}`. From v2.4.4 `parameters` may be omitted or
+`null`; earlier runtimes return `400 Invalid JSON: missing field 'parameters'` without it (send `[]`)
+and read a `charset` body as SQL. Bind user-supplied values as parameters rather than splicing them.
 
 Confirm local versus Cloud endpoints and the selected project before executing. Cloud runtime
 requests use a project API key, not a Cloud Management API token. Generating SQL does not authorize
 executing writes. Use the same schema grounding and dialect checks below across all interfaces.
-See the [CLI SQL reference](https://spiceai.org/docs/cli/reference/sql) and [Cloud runtime APIs](https://docs.spice.ai/api).
 
 ## How It Works
 
@@ -490,10 +489,11 @@ for attempt in range(3):
 
 ## Documentation
 
-- [Spice SQL Reference](https://spiceai.org/docs/reference/sql)
-- [DataFusion SQL Reference](https://datafusion.apache.org/user-guide/sql/index.html)
-- [Spice Data Types](https://spiceai.org/docs/reference/datatypes)
-- [AI Functions](https://spiceai.org/docs/reference/sql/ai)
-- [Search Functions](https://spiceai.org/docs/reference/sql/search)
-- [JSON Functions](https://spiceai.org/docs/reference/sql/json)
-- [Scalar Functions](https://spiceai.org/docs/reference/sql/scalar_functions) and [Aggregate Functions](https://spiceai.org/docs/reference/sql/aggregate_functions)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Spice SQL reference](https://spiceai.org/docs/reference/sql), [`spice sql`](https://spiceai.org/docs/cli/reference/sql), [Data types](https://spiceai.org/docs/reference/datatypes), [AI](https://spiceai.org/docs/reference/sql/ai), [Search](https://spiceai.org/docs/reference/sql/search), [JSON](https://spiceai.org/docs/reference/sql/json), [Scalar](https://spiceai.org/docs/reference/sql/scalar_functions), [Aggregate](https://spiceai.org/docs/reference/sql/aggregate_functions), [DataFusion SQL](https://datafusion.apache.org/user-guide/sql/index.html)
+- **Recipes**: [Text-to-SQL](https://github.com/spiceai/cookbook/tree/trunk/text-to-sql) (v2.0+), [JSON strings](https://github.com/spiceai/cookbook/tree/trunk/json_strings) (v1.0+), [Async queries](https://github.com/spiceai/cookbook/tree/trunk/async-queries) (v2.4+)
+- **Use cases and guides**: [Query across sources](https://spice.ai/use-case/query-across-sources), [Text-to-SQL](https://spice.ai/learn/text-to-sql), [AI functions in SQL](https://spice.ai/learn/ai-functions-in-sql)
+- **Cloud and Enterprise**: [Runtime API](https://spice.ai/docs/cloud/api)

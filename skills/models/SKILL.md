@@ -13,7 +13,7 @@ Written for **Spice v2.4.x** (checked against v2.4.4). Check the user's runtime 
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
-- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
+- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs (see [Documentation](#documentation)). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
 - **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.4.
 
 | Old | Change | Use instead |
@@ -209,12 +209,11 @@ chat> Hello!
 
 ## Documentation
 
-- [Model Providers](https://spiceai.org/docs/components/models)
-- [Models Reference](https://spiceai.org/docs/reference/spicepod/models)
-- [Model Grades Report](https://spiceai.org/docs/reference/models)
-- [LLM Tools](https://spiceai.org/docs/features/large-language-models/tools)
-- [Memory](https://spiceai.org/docs/features/large-language-models/memory)
-- [Parameter Overrides](https://spiceai.org/docs/features/large-language-models/parameter_overrides)
-- [Parameterized Prompts](https://spiceai.org/docs/features/large-language-models/parameterized_prompts)
-- [Local Model Serving](https://spiceai.org/docs/features/large-language-models/serving)
-- [Web Search](https://spiceai.org/docs/features/web-search) — via OpenAI hosted tools; the `websearch` tool was **Removed in v2.0.0**
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Model providers](https://spiceai.org/docs/components/models), [Models reference](https://spiceai.org/docs/reference/spicepod/models), [Model grades](https://spiceai.org/docs/reference/models), [LLM tools](https://spiceai.org/docs/features/large-language-models/tools), [Decisions](https://spiceai.org/docs/features/large-language-models/decisions), [Memory](https://spiceai.org/docs/features/large-language-models/memory), [Parameter overrides](https://spiceai.org/docs/features/large-language-models/parameter_overrides), [Parameterized prompts](https://spiceai.org/docs/features/large-language-models/parameterized_prompts), [Local serving](https://spiceai.org/docs/features/large-language-models/serving), [Web search](https://spiceai.org/docs/features/web-search) (OpenAI hosted tools; the `websearch` tool was **Removed in v2.0.0**)
+- **Recipes**: [OpenAI models](https://github.com/spiceai/cookbook/tree/trunk/models/openai) (v2.0+), [Local Llama](https://github.com/spiceai/cookbook/tree/trunk/llama) (v1.0+), [Decisions API](https://github.com/spiceai/cookbook/tree/trunk/decisions) (v2.4.0), [AI SQL function](https://github.com/spiceai/cookbook/tree/trunk/ai) (v1.8+)
+- **Use cases and guides**: [AI router and SQL functions](https://spice.ai/platform/llm-inference), [LLM inference](https://spice.ai/learn/llm-inference), [AI functions in SQL](https://spice.ai/learn/ai-functions-in-sql)
+- **Cloud and Enterprise**: [Model providers](https://spice.ai/docs/building-blocks/model-providers), [AI gateway](https://spice.ai/docs/features/ai-gateway)

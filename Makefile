@@ -1,4 +1,4 @@
-.PHONY: eval eval-skill eval-no-grade grade package check check-versions test-distribution release-preview release-assets clean help
+.PHONY: eval eval-skill eval-no-grade grade package check check-versions check-links test-distribution release-preview release-assets clean help
 
 SKILL ?=
 
@@ -33,6 +33,7 @@ check: check-versions ## Validate names, catalogs, resources, and private-skill 
 
 test-distribution: ## Test release safeguards without API keys or network calls
 	python3 -m unittest discover -s tests -p 'test_distribution.py' -v
+	python3 -m unittest discover -s tests -p 'test_spice_docs.py' -v
 
 release-preview: ## Build a local marketplace handoff (not suitable for submission)
 	python3 scripts/prepare_release.py --preview --output-dir dist/preview
@@ -45,6 +46,9 @@ endif
 
 check-versions: ## Check manifests and skills target the same Spice release line
 	bash scripts/check_versions.sh
+
+check-links: ## Load every Spice docs, cookbook, and guide link in the skills (needs network)
+	python3 scripts/check_links.py
 
 clean: ## Remove workspace dirs and dist/
 	rm -rf *-workspace/ dist/

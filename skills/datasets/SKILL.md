@@ -13,12 +13,14 @@ Written for **Spice v2.4.x** (checked against v2.4.4). Check the user's runtime 
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
-- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
+- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs (see [Documentation](#documentation)). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
 - **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.4.
 
 | Old | Change | Use instead |
 | --- | --- | --- |
 | `DELETE` or `UPDATE` with `IN (SELECT …)` or `EXISTS (…)` | Breaking in v2.4.4 (fails; before, on Iceberg tables and Cayenne `write_mode: acceleration` it changed every row) | A condition without a subquery; check the data of tables such a statement changed |
+| S3 `403` with `InvalidAccessKeyId` or `SignatureDoesNotMatch` | Changed in v2.4.4 (status error code `dataset.auth`; was `dataset.not_found`) | Treat `dataset.auth` as a credential error |
+| Debezium change event that fails to decode | Breaking in v2.4.4 (the dataset reports `Error` until a full refresh, a snapshot load, or a restart) | Fix the producer, then run a full refresh, load a snapshot, or restart |
 | `${ secrets:… }` in dataset or catalog `params` that does not resolve; empty `file_format` | Breaking in v2.4.3 (the dataset or catalog fails to load; was an empty value) | Define the secret; for an optional value, define it as empty (e.g. `FMT=`); see the [v2.4.3 release notes](https://github.com/spiceai/spiceai/releases/tag/v2.4.3) |
 | `col=__HIVE_DEFAULT_PARTITION__/` with `hive_partitioning_enabled: true` | Breaking in v2.4.3 (reads as `NULL`, partition columns are nullable; an existing `mode: file` acceleration fails to refresh) | `WHERE col IS NULL`; `on_schema_change: sync_all_columns` (`refresh_mode: full`) or rebuild the acceleration (`append`/`changes`) |
 | File or S3 dataset with no data files, or no file with a dataset column | Breaking in v2.4.3 (refresh fails and the acceleration keeps its last data; a federated query returns an error; was zero rows or `NULL` values) | Correct the path or the column names |
@@ -82,6 +84,9 @@ datasets:
 
 ## Supported Connectors
 
+Statuses are for v2.4.x; several were promoted in v2.3, so check the
+[connector list](https://spiceai.org/docs/components/data-connectors) for the user's line.
+
 ### Databases
 
 | Connector     | From Format             | Status                        |
@@ -92,16 +97,16 @@ datasets:
 | DynamoDB      | `dynamodb:table`        | Stable (with Streams)         |
 | Azure Cosmos DB | `cosmosdb:database.container` | Release Candidate      |
 | MS SQL Server | `mssql:database.schema.table` | Beta                    |
-| MongoDB       | `mongodb:collection`    | Alpha (Change Streams)        |
+| MongoDB       | `mongodb:collection`    | Stable (Change Streams)       |
 | ClickHouse    | `clickhouse:db.table`   | Alpha                         |
-| Oracle        | `oracle:schema.table`   | Alpha                         |
+| Oracle        | `oracle:schema.table`   | Release Candidate             |
 | ScyllaDB      | `scylladb:table`        | Alpha (Spice.ai Enterprise; out of default OSS build in v2.3.0) |
 
 ### Data Warehouses
 
 | Connector               | From Format                       | Status            |
 | ----------------------- | --------------------------------- | ----------------- |
-| Databricks              | `databricks:catalog.schema.table` | Stable with `mode: delta_lake`; Beta with `mode: spark_connect` (the default) |
+| Databricks              | `databricks:catalog.schema.table` | Stable (`mode: delta_lake`, `sql_warehouse`, or `spark_connect`, the default) |
 | Snowflake               | `snowflake:DB.SCHEMA.TABLE`       | Release Candidate |
 | Spark                   | `spark:db.table`                  | Beta              |
 
@@ -112,11 +117,11 @@ datasets:
 | S3           | `s3://bucket/path/`          | Stable            |
 | Delta Lake   | `delta_lake:/path/to/delta/` | Stable            |
 | File (local) | `file:./path/to/data`        | Stable            |
-| Iceberg      | `iceberg:https://<catalog>/v1/namespaces/<ns>/tables/<table>` | Release Candidate (read+write) |
+| Iceberg      | `iceberg:https://<catalog>/v1/namespaces/<ns>/tables/<table>` | Stable (read+write) |
 | DuckLake     | `ducklake:table`             | Beta              |
 | Azure BlobFS | `abfs://container/path/`     | Alpha             |
 | Google Cloud Storage | `gs://bucket/path/`  | Alpha             |
-| AWS Glue     | `glue:db.table`              | Alpha             |
+| AWS Glue     | `glue:db.table`              | Stable            |
 
 ### Other Sources
 
@@ -127,17 +132,17 @@ datasets:
 | GitHub       | `github:github.com/owner/repo/issues` | Stable            |
 | Git          | `git:https://host/owner/repo.git@<ref>` | Release Candidate |
 | GraphQL      | `graphql:https://host/graphql`        | Release Candidate |
-| ADBC         | `adbc:table`                          | Release Candidate |
-| FlightSQL    | `flightsql:catalog.schema.table`      | Beta              |
+| ADBC         | `adbc:table`                          | Stable            |
+| FlightSQL    | `flightsql:catalog.schema.table`      | Stable            |
 | ODBC         | `odbc:path.to.table`                  | Beta (Spice.ai Enterprise) |
 | SharePoint   | `sharepoint:drive:<name>/path:/<folder>` | Beta           |
 | FTP/SFTP     | `sftp://host/path/`                   | Alpha             |
-| HTTP/HTTPS   | `https://url/path/data.csv`           | Alpha             |
-| Kafka        | `kafka:topic`                         | Alpha             |
+| HTTP/HTTPS   | `https://url/path/data.csv`           | Stable            |
+| Kafka        | `kafka:topic`                         | Beta              |
 | Debezium CDC | `debezium:topic` (Kafka), `cdc:name` (HTTP push, v2.2.0+) | Alpha |
 | Elasticsearch | `elasticsearch:index`                | Alpha (Spice.ai Enterprise) |
 | IMAP         | `imap:<email_address>`                | Alpha             |
-| localpod     | `localpod:dataset`                    | Alpha             |
+| localpod     | `localpod:dataset`                    | Stable            |
 | SMB          | `smb://host/share/path/`              | Alpha             |
 | NFS          | `nfs://host/path/`                    | Alpha (Spice.ai Enterprise) |
 
@@ -384,9 +389,11 @@ setup's `spice-local.sh verify <dir> --dataset orders --dataset customers` check
 
 ## Documentation
 
-- [Data Connectors](https://spiceai.org/docs/components/data-connectors)
-- [Datasets Reference](https://spiceai.org/docs/reference/spicepod/datasets)
-- [Catalogs](https://spiceai.org/docs/components/catalogs)
-- [Views](https://spiceai.org/docs/features/views)
-- [Query Federation](https://spiceai.org/docs/features/query-federation)
-- [Data Ingestion / Writes](https://spiceai.org/docs/features/data-ingestion)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Data connectors](https://spiceai.org/docs/components/data-connectors), [Datasets reference](https://spiceai.org/docs/reference/spicepod/datasets), [Catalogs](https://spiceai.org/docs/components/catalogs), [Views](https://spiceai.org/docs/features/views), [Query federation](https://spiceai.org/docs/features/query-federation), [Data ingestion and writes](https://spiceai.org/docs/features/data-ingestion)
+- **Recipes**: [Federated SQL query](https://github.com/spiceai/cookbook/tree/trunk/federation) (v1.0+), [Accelerated views](https://github.com/spiceai/cookbook/tree/trunk/views) (v1.4.0+), [Iceberg catalog](https://github.com/spiceai/cookbook/tree/trunk/catalogs/iceberg) (v1.0+)
+- **Use cases and guides**: [Query across sources](https://spice.ai/use-case/query-across-sources), [SQL federation](https://spice.ai/learn/sql-federation), [Federation vs ETL](https://spice.ai/learn/sql-federation-vs-etl), [Virtualization vs replication](https://spice.ai/learn/data-virtualization-vs-replication)
+- **Cloud and Enterprise**: [Federated SQL query](https://spice.ai/docs/features/federated-sql-query)

@@ -175,8 +175,8 @@ it demonstrates. Rewrite steps meant for a person at a terminal:
 - **"In a new terminal, run `spice sql`"**: pipe the query in, `echo "SELECT ...;" | spice sql` (add
   `--endpoint` if you moved ports), or use the HTTP API, which returns JSON:
   `curl -s -X POST http://127.0.0.1:8090/v1/sql -H 'Content-Type: text/plain' -d 'SELECT ...'`.
-  Keep the raw SQL body. A JSON body needs exactly `Content-Type: application/json` and
-  `"parameters": []`; `{"sql": "..."}` alone returns `400 Invalid JSON: missing field 'parameters'`.
+  Keep the raw SQL body. Before v2.4.4 a JSON body needs exactly `Content-Type: application/json`
+  and `"parameters": []`; `{"sql": "..."}` alone returns `400 Invalid JSON: missing field 'parameters'`.
 - **Other REPLs** (`spice chat`): use the matching HTTP endpoint, e.g. `/v1/chat/completions`.
 - **Long-running producers** (streaming data into a file, a load generator): run them in the background
   for a bounded time, then continue.
@@ -230,7 +230,7 @@ When the user asks, or when they only wanted a check:
 | `argument '--http <BIND_ADDRESS>' cannot be used multiple times` | `spice run -- --http ...` | `spice run --http-endpoint ...` |
 | 401 or `Incorrect API key` from a model provider | A placeholder or empty key is being used | Re-run `inspect`; fix the variable name, the file, or the v2.1.x precedence |
 | `spice sql` can't connect | Runtime still starting, crashed, or on other ports | Check `/v1/ready` and the log; pass `--endpoint` |
-| `400 Invalid JSON: missing field 'parameters'` from `/v1/sql` | JSON body without `parameters` | Send raw SQL, or add `"parameters": []` |
+| `400 Invalid JSON: missing field 'parameters'` from `/v1/sql` | JSON body without `parameters` on v2.4.3 or earlier | Send raw SQL, or add `"parameters": []` |
 | Unknown field or invalid parameter at startup | Runtime older than the recipe | `spice upgrade`, or a recipe within the runtime's version |
 | Schema mismatch after re-running a recipe | Stale acceleration files | Delete `<recipe>/.spice/` and restart |
 | `Cannot connect to the Docker daemon` | Docker isn't running | Start Docker Desktop, OrbStack, or colima |
@@ -240,5 +240,16 @@ When the user asks, or when they only wanted a check:
 
 ## Related skills
 
-setup (installation prerequisites and CLI), spicepod (manifests), connectors and datasets
+use-case (whether Spice fits a problem, and the recipe that proves it), setup (installation prerequisites and CLI), spicepod (manifests), connectors and datasets
 (sources), secrets (secret stores), models and chat (LLMs), search (search recipes).
+
+## Documentation
+
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Getting started](https://spiceai.org/docs/getting-started), [Use cases](https://spiceai.org/docs/use-cases), [CLI reference](https://spiceai.org/docs/cli/reference)
+- **Recipes**: [spiceai/cookbook](https://github.com/spiceai/cookbook), or the [rendered index](https://spiceai.org/cookbook)
+- **Use cases and guides**: [Query across sources](https://spice.ai/use-case/query-across-sources), [Agent data serving](https://spice.ai/use-case/agent-data-serving), [All guides](https://spice.ai/learn)
+- **Cloud and Enterprise**: [Get started on Spice Cloud](https://spice.ai/docs/cloud/getting-started/get-started)
