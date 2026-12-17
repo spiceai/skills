@@ -79,7 +79,7 @@
         {
           "name": "public_sample_data",
           "type": "regex",
-          "value": "spiceai-demo-datasets",
+          "value": "spice-datasets-gjezag77s0hu",
           "description": "Uses the public demo bucket as a stand-in"
         },
         {
