@@ -22,7 +22,7 @@ Call it by its full path. Results go to stdout as JSON and status to stderr. It 
 | --- | --- |
 | `spice-docs.sh components KIND [TERM...] [--version X.Y]` | Status (Stable, Beta, Alpha, ...) and Enterprise-only flag for `data-connectors`, `catalogs`, `models`, `embeddings`, `data-accelerators`, or `vectors`. Lists terms with no match |
 | `spice-docs.sh search TERM... [--version X.Y] [--source S]` | Matching docs, recipes, use-case pages, and guides. `--source` takes `docs`, `cookbook`, `use-case`, `learn`, `cloud` |
-| `spice-docs.sh read PAGE [TERM...] [--version X.Y]` | One part of a docs page, `cookbook/<recipe>`, or `releases/vX.Y.Z`: the headings without TERMs, else the matching section or lines. Some pages pass 140 KB, so use this rather than loading them whole |
+| `spice-docs.sh read PAGE [TERM...] [--version X.Y]` | One part of a docs page, `cookbook/<recipe>`, or `releases/vX.Y.Z`: the headings without TERMs, else the sections whose heading has every TERM, or the lines that do. Some pages pass 140 KB, so use this rather than loading them whole. It doesn't read Cloud and Enterprise pages at spice.ai/docs |
 | `spice-docs.sh resolve PATH_OR_URL... [--version X.Y]` | The URL for that release line. Exits 1 if a link is missing (`broken`); lists links a site refused to serve under `unchecked` |
 | `spice-docs.sh versions` | Documented release lines and where each is served |
 
