@@ -46,6 +46,7 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+USER_AGENT = "spice-skills/2.4.4 (use-case; +https://github.com/spiceai/skills)"
 OSS = "https://spiceai.org"
 SITE = "https://spice.ai"
 DOCS_RAW = "https://raw.githubusercontent.com/spiceai/docs/trunk/website"
@@ -78,7 +79,7 @@ def fail(message, **extra):
 
 def get(url):
     """Return (status, final URL, body); status 0 means the request itself failed."""
-    request = urllib.request.Request(url, headers={"User-Agent": "spice-docs/1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             return response.status, response.geturl(), response.read().decode("utf-8", "replace")

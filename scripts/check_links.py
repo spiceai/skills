@@ -19,6 +19,8 @@ import urllib.parse
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())["version"]
+USER_AGENT = f"spice-skills/{VERSION} (link-check; +https://github.com/spiceai/skills)"
 LINK = re.compile(r"\]\((https://(?:spiceai\.org|spice\.ai|github\.com/spiceai)[^)\s]*)\)")
 # Pages that need a signed-in user or a POST request.
 SKIP = re.compile(r"spice\.ai/(?:settings|account|api)/")
@@ -45,7 +47,7 @@ def collect():
 
 def check(url):
     page, _, anchor = url.partition("#")
-    request = urllib.request.Request(page, headers={"User-Agent": "spice-skills-link-check/1.0"})
+    request = urllib.request.Request(page, headers={"User-Agent": USER_AGENT})
     for _ in range(2):  # one retry, for a timeout or a transient 5xx
         try:
             with urllib.request.urlopen(request, timeout=40) as response:

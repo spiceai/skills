@@ -10,6 +10,8 @@ set -e
 #   3. No skill links trunk docs (spiceai.org/docs/next/), which match no release.
 #   4. Every skill ends with a "## Documentation" section that pins the target release
 #      line and links the runtime docs, cookbook, guides, and Cloud docs.
+#   5. Every skill script that makes HTTP requests sends "spice-skills/<version> (<skill>; ...)"
+#      as its User-Agent, so that Spice services can recognize and allow the skills' clients.
 #
 # Usage:
 #   ./scripts/check_versions.sh     # prints a JSON summary; exits 1 on any problem
@@ -95,6 +97,19 @@ for skill in skills:
 
 for problem in problems:
     print(f"FAIL {problem}", file=sys.stderr)
+for script in sorted((root / "skills").glob("*/scripts/*")):
+    if not script.is_file():
+        continue
+    code = script.read_text()
+    if not re.search(r"urllib\.request\.Request\(|^\s*curl ", code, re.M):
+        continue
+    agent = f"spice-skills/{version} ({script.parts[1]}; +https://github.com/spiceai/skills)"
+    if agent not in code:
+        problems.append(f'{script}: makes HTTP requests without the User-Agent "{agent}"')
+    bare = [c for c in re.findall(r"urllib\.request\.Request\((?:[^()]|\([^()]*\))*\)", code) if "User-Agent" not in c]
+    bare += [c.strip() for c in re.findall(r"^\s*curl .*-sf.*$", code, re.M) if '-A "$USER_AGENT"' not in c]
+    problems += [f"{script}: request sends no User-Agent: {c[:80]}" for c in bare]
+
 print(f"Checked {len(skills)} skills against plugin version {version}", file=sys.stderr)
 print(json.dumps({"version": version, "skills": len(skills), "problems": problems}, indent=2))
 sys.exit(1 if problems else 0)

@@ -23,6 +23,8 @@ README.md
 - Must include `SKILL.md` with frontmatter (`name`, `description`) and usage docs
 - Keep `SKILL.md` under 500 lines — put detailed reference material in separate files
 - Scripts use `#!/bin/bash`, `set -e`, stderr for status, stdout for JSON output
+- Scripts that make HTTP requests send the User-Agent `spice-skills/<plugin version> (<skill>; +https://github.com/spiceai/skills)`,
+  never a library default or a browser's. `make check-versions` enforces it, so bump it with the version
 - Only public runtime skills belong in `skills/`, which plugin loaders discover
   automatically. Keep private maintainer skills in the gitignored `.private/skills/`
   directory; never commit or package them.
