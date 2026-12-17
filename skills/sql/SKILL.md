@@ -46,11 +46,11 @@ Use this skill for SQL authoring, execution, and text-to-SQL. Keep the user's se
 | Runtime NSQL | `POST /v1/nsql` when the user wants the runtime's configured model to generate SQL |
 | SDK | Use the installed client's SQL method and parameter binding; see `sdk` |
 
-`/v1/sql` reads the body as raw SQL unless `Content-Type` is exactly `application/json`. A JSON body
-must carry `parameters`: `{"sql": "SELECT * FROM t WHERE id = $1", "parameters": [42]}`, named
-`:id` with `{"id": 42}`, or `[]` when unused. `{"sql": "..."}` alone returns
-`400 Invalid JSON: missing field 'parameters'`, and `application/json; charset=utf-8` sends the JSON
-text to the SQL parser. Bind user-supplied values as parameters rather than splicing them into SQL.
+`/v1/sql` reads the body as raw SQL unless `Content-Type` is `application/json` (v2.4.4+: any case,
+with or without `; charset=utf-8`). A JSON body binds `{"sql": "SELECT * FROM t WHERE id = $1",
+"parameters": [42]}`, or named `:id` with `{"id": 42}`. From v2.4.4 `parameters` may be omitted or
+`null`; earlier runtimes return `400 Invalid JSON: missing field 'parameters'` without it (send `[]`)
+and read a `charset` body as SQL. Bind user-supplied values as parameters rather than splicing them.
 
 Confirm local versus Cloud endpoints and the selected project before executing. Cloud runtime
 requests use a project API key, not a Cloud Management API token. Generating SQL does not authorize

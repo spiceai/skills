@@ -19,6 +19,8 @@ Written for **Spice v2.4.x** (checked against v2.4.4). Check the user's runtime 
 | Old | Change | Use instead |
 | --- | --- | --- |
 | `DELETE` or `UPDATE` with `IN (SELECT …)` or `EXISTS (…)` | Breaking in v2.4.4 (fails; before, on Iceberg tables and Cayenne `write_mode: acceleration` it changed every row) | A condition without a subquery; check the data of tables such a statement changed |
+| S3 `403` with `InvalidAccessKeyId` or `SignatureDoesNotMatch` | Changed in v2.4.4 (status error code `dataset.auth`; was `dataset.not_found`) | Treat `dataset.auth` as a credential error |
+| Debezium change event that fails to decode | Breaking in v2.4.4 (the dataset reports `Error` until a full refresh, a snapshot load, or a restart) | Fix the producer, then run a full refresh, load a snapshot, or restart |
 | `${ secrets:… }` in dataset or catalog `params` that does not resolve; empty `file_format` | Breaking in v2.4.3 (the dataset or catalog fails to load; was an empty value) | Define the secret; for an optional value, define it as empty (e.g. `FMT=`); see the [v2.4.3 release notes](https://github.com/spiceai/spiceai/releases/tag/v2.4.3) |
 | `col=__HIVE_DEFAULT_PARTITION__/` with `hive_partitioning_enabled: true` | Breaking in v2.4.3 (reads as `NULL`, partition columns are nullable; an existing `mode: file` acceleration fails to refresh) | `WHERE col IS NULL`; `on_schema_change: sync_all_columns` (`refresh_mode: full`) or rebuild the acceleration (`append`/`changes`) |
 | File or S3 dataset with no data files, or no file with a dataset column | Breaking in v2.4.3 (refresh fails and the acceleration keeps its last data; a federated query returns an error; was zero rows or `NULL` values) | Correct the path or the column names |
