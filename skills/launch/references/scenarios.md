@@ -336,7 +336,7 @@ until it does. Label it in the dataset `description` and in the report, and keep
 | --- | --- | --- |
 | Customers, orders, products (warehouse or OLTP) | `s3://spice-datasets-gjezag77s0hu/tpch/{customer,orders,part,supplier,nation,region}/` (Parquet) | customer 150,000 rows / 13 MB; orders 55 MB; lineitem (6M rows, 204 MB) is too big to accelerate on 4 GiB |
 | Sales transactions | `s3://spice-datasets-gjezag77s0hu/fts_test1/cleaned_sales_data.parquet` | 2,823 rows |
-| Trip or event facts | `s3://spice-datasets-gjezag77s0hu/taxi_trips/` (Parquet) | 2.96M rows; ~400 MiB in memory |
+| Trip or event facts | `s3://spice-datasets-gjezag77s0hu/taxi_trips/2024/` (Parquet) | 2.96M rows; ~400 MiB in memory |
 | Documents for search | `s3://spice-datasets-gjezag77s0hu/nginx/docs/` (`file_format: md`) | 94 files |
 | Lookup table | `s3://spice-datasets-gjezag77s0hu/taxi_zone_lookup/` (CSV) | 265 rows |
 
