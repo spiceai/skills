@@ -46,7 +46,7 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-USER_AGENT = "spice-skills/2.4.4 (use-case; +https://github.com/spiceai/skills)"
+USER_AGENT = "spice-skills/2.4.5 (use-case; +https://github.com/spiceai/skills)"
 OSS = "https://spiceai.org"
 SITE = "https://spice.ai"
 DOCS_RAW = "https://raw.githubusercontent.com/spiceai/docs/trunk/website"
