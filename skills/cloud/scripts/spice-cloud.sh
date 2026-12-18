@@ -7,7 +7,7 @@ set -e
 # legacy /v1/apps routes and the *-app command names below still work).
 
 BASE_URL="https://api.spice.ai"
-USER_AGENT="spice-skills/2.4.4 (cloud; +https://github.com/spiceai/skills)"
+USER_AGENT="spice-skills/2.4.5 (cloud; +https://github.com/spiceai/skills)"
 
 if [ -z "$SPICE_API_TOKEN" ] && [ "${1:-}" != "health" ]; then
   echo "Error: SPICE_API_TOKEN environment variable is not set" >&2

@@ -73,7 +73,7 @@ PROJECT_NAME = re.compile(r"^[A-Za-z0-9-]{4,38}$")
 CREDENTIAL_VAR = re.compile(r"^(SPICE_SPICEAI_(TOKEN|API_KEY)(_\w+)?|SPICE_CLOUD_CLIENT_(ID|SECRET)|SPICE_API_TOKEN)$")
 # Org secrets Spice.ai Cloud manages itself: linkable to a project, but never listed.
 PLATFORM_SECRETS = {"SCP_OPENAI_API_KEY": "the OpenAI credit ($25) Spice.ai Cloud gives a new account"}
-USER_AGENT = "spice-skills/2.4.4 (launch; +https://github.com/spiceai/skills)"
+USER_AGENT = "spice-skills/2.4.5 (launch; +https://github.com/spiceai/skills)"
 LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # the local runtime: never proxied
 REMOTE = urllib.request.build_opener()                               # Spice Cloud: honor HTTPS_PROXY
 

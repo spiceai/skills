@@ -66,7 +66,7 @@ COMPONENTS = ("catalogs", "datasets", "views", "models", "embeddings", "reranker
               "workers", "functions", "dependencies")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # Requests go to the local runtime only; never route them through a proxy.
-USER_AGENT = "spice-skills/2.4.4 (setup; +https://github.com/spiceai/skills)"
+USER_AGENT = "spice-skills/2.4.5 (setup; +https://github.com/spiceai/skills)"
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 

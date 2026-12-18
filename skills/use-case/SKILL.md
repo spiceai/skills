@@ -28,11 +28,11 @@ Call it by its full path. Results go to stdout as JSON and status to stderr. It 
 
 ## Version Compatibility
 
-Written for **Spice v2.4.x** (checked against v2.4.4). A fit depends on the version the user will run:
+Written for **Spice v2.4.x** (checked against v2.4.5). A fit depends on the version the user will run:
 
 - **Find it**: if Spice is installed, `spice version` (CLI and runtime), `spiced --version`, or the image tag. Not the runtime version: `version: v2` in `spicepod.yaml` or SQL `version()`. With nothing installed, assess the newest release and say which one.
 - **Older runtime**: pass `--version` to the helper. If only a newer release solves the problem, say which release adds it; that is an upgrade decision, not a fit today.
-- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.4.
+- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.5.
 
 Changes that alter a verdict:
 
