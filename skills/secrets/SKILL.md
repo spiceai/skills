@@ -25,7 +25,9 @@ Written for **Spice v2.4.x** (checked against v2.4.5). Check the user's runtime 
 
 This skill configures runtime secret stores and Spicepod references. Cloud project secret lifecycle
 uses the Cloud Management API and, where available in the installed CLI, `spice cloud secrets`;
-use `cloud` for those operations. SDK clients consume credentials from the application's existing
+use `cloud` for those operations. A Cloud secret value comes from the user: they run
+`spice cloud secrets set NAME --project ORG/PROJECT`, which prompts without echoing (CLI v2.5.0+), or
+create an org secret in the portal. Never read a value from their environment or `.env` files to upload it. SDK clients consume credentials from the application's existing
 secret configuration; use `sdk` for connection settings. Do not confuse a runtime project API key
 with a Management API access token, or expose secret values when translating between interfaces.
 

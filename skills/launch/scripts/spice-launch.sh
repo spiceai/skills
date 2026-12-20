@@ -5,7 +5,9 @@ set -e
 # Cloud project: create (or fork) the project, wire its secrets, deploy, prove the
 # new version serves data, models, and MCP, add monitors and run a fire drill, and
 # write the hand-off docs. Uses the installed `spice` CLI for project, deploy,
-# status, and log operations, and the Cloud Management API for the rest.
+# status, and log operations, and `spice cloud api` (Spice CLI v2.5.0+) for the rest
+# of the Cloud Management API. Every Cloud call carries the CLI's own sign-in: this
+# script never reads, holds, or passes a Spice Cloud credential or a secret value.
 #
 # Usage:
 #   spice-launch.sh login     [DIR] [--wait] [--timeout SECS] [--force] [--store keychain|env]
@@ -13,13 +15,13 @@ set -e
 #   spice-launch.sh local     [DIR] [--timeout SECS]
 #   spice-launch.sh create    [DIR] --project ORG/NAME [--region us-east-1|us-west-2] [--base ORG/BASE]
 #                             [--profile demo|poc|production] [--replicas N] [--channel stable]
-#   spice-launch.sh secrets   [DIR] [--set NAME]...
+#   spice-launch.sh secrets   [DIR]
 #   spice-launch.sh deploy    [DIR] [--timeout SECS] [--init-timeout SECS]
 #   spice-launch.sh verify    [DIR] [--sql SQL]... [--ask QUESTION] [--search TEXT] [--nsql QUESTION]
 #                             [--samples N] [--no-model] [--no-mcp]
 #   spice-launch.sh monitors  [DIR] [--profile P] [--email ADDR]... [--slack CHANNEL_ID] [--webhook URL]
-#                             [--webhook-token-env VAR] [--latency-ms N] [--query-failure-rate R] [--enable-disabled] [--dry-run]
-#   spice-launch.sh fire-drill [DIR] [--timeout SECS] [--webhook-token-env VAR | --webhook-no-token]
+#                             [--latency-ms N] [--query-failure-rate R] [--enable-disabled] [--dry-run]
+#   spice-launch.sh fire-drill [DIR] [--timeout SECS] [--webhook-no-token]
 #                             sends firing and recovery notifications; requires user approval
 #   spice-launch.sh handoff   [DIR]
 #   spice-launch.sh status    [DIR]
@@ -29,7 +31,7 @@ set -e
 # DIR defaults to the current directory and must hold spicepod.yaml. Progress
 # goes to stderr; each command prints one JSON result on stdout and exits 0 on
 # success, 1 on failure or a blocker (the JSON names it and the next step).
-# Secret values, Management API tokens, and project API keys are never printed,
+# Project API keys, which verify fetches through the CLI, are never printed,
 # written to files, or passed on a command line.
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -57,8 +59,6 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-API = os.environ.get("SPICE_LAUNCH_API", "https://api.spice.ai")
-OAUTH_URL = os.environ.get("SPICE_LAUNCH_OAUTH_URL", "https://spice.ai/api/oauth/token")
 PORTAL = "https://spice.ai"
 REGION_ENDPOINTS = {"us-east-1": "https://us-east-1-prod-aws-data.spiceai.io",
                     "us-west-2": "https://us-west-2-prod-aws-data.spiceai.io"}
@@ -69,8 +69,9 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 SECRET_REF = re.compile(r"\$\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z0-9_.\-/]+)\s*\}")
 SECRET_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 PROJECT_NAME = re.compile(r"^[A-Za-z0-9-]{4,38}$")
-# Spice Cloud management credentials. They never become runtime secrets.
-CREDENTIAL_VAR = re.compile(r"^(SPICE_SPICEAI_(TOKEN|API_KEY)(_\w+)?|SPICE_CLOUD_CLIENT_(ID|SECRET)|SPICE_API_TOKEN)$")
+# Deny list: names of Spice Cloud management credentials, which a spicepod must not use as runtime secrets.
+# Launch never reads these; it refuses to link a secret of such a name to a project.
+CREDENTIAL_VAR = re.compile(r"^SPICE_(SPICEAI_(TOKEN|API_KEY)(_\w+)?|CLOUD_CLIENT_(ID|SECRET)|API_TOKEN)$")
 # Org secrets Spice.ai Cloud manages itself: linkable to a project, but never listed.
 PLATFORM_SECRETS = {"SCP_OPENAI_API_KEY": "the OpenAI credit ($25) Spice.ai Cloud gives a new account"}
 USER_AGENT = "spice-skills/2.4.5 (launch; +https://github.com/spiceai/skills)"
@@ -156,71 +157,25 @@ def read_env_file(path):
     return values
 
 
-def local_env(d):
-    """The process environment wins over .env.local, which wins over .env."""
-    merged = read_env_file(d / ".env")
-    merged.update(read_env_file(d / ".env.local"))
-    merged.update({k: v for k, v in os.environ.items() if v})
-    return merged
+def local_names(d):
+    """Names set in the environment, .env.local, or .env: the secrets a local runtime started in d can resolve.
+    Only names leave this function; launch never sends a local value anywhere."""
+    names = {k for path in (d / ".env", d / ".env.local") for k, v in read_env_file(path).items() if v}
+    return names | {k for k, v in os.environ.items() if v}
 
 
-def org_token_var(org):
-    """The variable `spice cloud login` stores an org's credential under (`acme` -> ..._ACME)."""
-    encoded = "".join(c.upper() if c.isascii() and c.isalnum() else f"_{ord(c):02X}" for c in org)
-    return f"SPICE_SPICEAI_TOKEN_{encoded}"
+# Exit codes of `spice --machine cloud api` that mean the CLI is not signed in for this org.
+SIGN_IN_CODES = {"not_authenticated", "token_expired", "org_credential_missing", "org_forbidden", "org_not_found"}
 
-
-def keychain_read(var):
-    """The macOS keychain item `spice cloud login` writes (service VAR, account `spice`)."""
-    if sys.platform != "darwin" or not shutil.which("security"):
-        return None
-    try:
-        r = subprocess.run(["security", "find-generic-password", "-s", var, "-a", "spice", "-w"],
-                           capture_output=True, text=True, timeout=20)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return r.stdout.strip() or None if r.returncode == 0 else None
-
-
-def oauth_exchange(client_id, client_secret):
-    body = json.dumps({"client_id": client_id, "client_secret": client_secret, "grant_type": "client_credentials"})
-    code, text, _ = http("POST", OAUTH_URL, body, {"Content-Type": "application/json"})
-    data = as_json(text)
-    if code == 200 and isinstance(data, dict) and data.get("access_token"):
-        return data["access_token"], None
-    return None, f"OAuth client-credentials exchange failed (HTTP {code}: {error_text(data)})"
-
-
-def resolve_token(d, org):
-    """Return (token, source, problems). Order: explicit token, OAuth client, then the CLI's own login."""
-    env = local_env(d)
-    problems = []
-    if env.get("SPICE_API_TOKEN"):
-        return env["SPICE_API_TOKEN"], "SPICE_API_TOKEN", problems
-    if env.get("SPICE_CLOUD_CLIENT_ID") and env.get("SPICE_CLOUD_CLIENT_SECRET"):
-        token, problem = oauth_exchange(env["SPICE_CLOUD_CLIENT_ID"], env["SPICE_CLOUD_CLIENT_SECRET"])
-        if token:
-            return token, "OAuth client (SPICE_CLOUD_CLIENT_ID)", problems
-        problems.append(problem)
-    names = ([org_token_var(org)] if org else []) + ["SPICE_SPICEAI_TOKEN"]
-    for name in names:
-        if env.get(name):
-            return env[name], f"{name} (environment or .env)", problems
-    for name in names:
-        token = keychain_read(name)
-        if token:
-            return token, f"{name} (keychain item written by `spice cloud login`)", problems
-    return None, None, problems
-
-
-TOKEN_HELP = [
-    "Ask whether the user has a Spice.ai account, then run `spice-launch.sh login DIR`: it starts a device login and "
-    "returns a URL and a one-time code for the user to open and approve. On that page, Continue with GitHub signs in, "
-    "and creates the account for a new user (a GitHub account is required). Then run `spice-launch.sh login DIR --wait`.",
-    "Unattended use (CI, scheduled checks): an OAuth client (organization Settings -> OAuth Clients) with apps, "
-    "deployments, secrets, monitors and reactions read/write scopes, as SPICE_CLOUD_CLIENT_ID and "
-    "SPICE_CLOUD_CLIENT_SECRET in the environment or .env.local. SPICE_API_TOKEN (a personal access token from "
-    "https://spice.ai/account/tokens) also works.",
+LOGIN_HELP = [
+    "Ask whether the user has a Spice.ai account, then run `spice-launch.sh login DIR`: it starts the Spice CLI's "
+    "device login and returns a URL and a one-time code for the user to open and approve. On that page, Continue with "
+    "GitHub signs in, and creates the account for a new user (a GitHub account is required). Then run "
+    "`spice-launch.sh login DIR --wait`.",
+    "Unattended use (CI, scheduled checks): sign the Spice CLI in before running launch, with `spice cloud login api` "
+    "(an OAuth client from organization Settings -> OAuth Clients with apps, deployments, secrets, monitors and "
+    "reactions read/write scopes) or `spice cloud login token` (a personal access token from "
+    "https://spice.ai/account/tokens). The CLI keeps the credential; launch never reads it.",
 ]
 
 
@@ -260,17 +215,7 @@ class Ctx:
         self.ref = ref
         self.cli = shutil.which("spice") or next(
             (str(p) for p in [Path.home() / ".spice" / "bin" / "spice"] if p.is_file() and os.access(p, os.X_OK)), None)
-        self._token = None
-        self.token_source = None
-
-    def token(self):
-        if self._token is None:
-            token, source, problems = resolve_token(self.dir, self.org)
-            if not token:
-                fail("no Spice Cloud Management API credential found", blocker="management_token_missing",
-                     problems=problems, hints=TOKEN_HELP)
-            self._token, self.token_source = token, source
-        return self._token
+        self.cloud_api = None  # {} once `spice cloud api` is known to work, else the blocker
 
     def save(self, **fields):
         self.state.update(fields)
@@ -288,22 +233,79 @@ class Ctx:
         return found["id"]
 
 
-def api(ctx, method, path, body=None, timeout=45, retries=2, org=True):
-    headers = {"Authorization": f"Bearer {ctx.token()}", "Accept": "application/json"}
+def cloud_api_blocker(ctx):
+    """None when the installed CLI has `spice cloud api`, else the blocker that says why not."""
+    if ctx.cloud_api is None:
+        if not ctx.cli:
+            ctx.cloud_api = {"blocker": "cli_missing", "message": "the Spice CLI is not installed or not on PATH",
+                             "docs": "https://spiceai.org/docs/installation"}
+        else:
+            try:
+                ok = subprocess.run([ctx.cli, "cloud", "api", "--help"], capture_output=True, timeout=60,
+                                    stdin=subprocess.DEVNULL).returncode == 0
+            except (OSError, subprocess.TimeoutExpired):
+                ok = False
+            ctx.cloud_api = {} if ok else {
+                "blocker": "cli_too_old", "message": "this Spice CLI has no `spice cloud api`, which launch uses for "
+                "every Spice Cloud call", "hint": "It needs Spice CLI v2.5.0 or later (`spice version`); upgrading "
+                "the CLI is the user's call."}
+    return ctx.cloud_api or None
+
+
+def cloud_call(ctx, method, path, body, timeout, org):
+    """One `spice cloud api` call: (HTTP status or None, body text, the CLI's error object or None)."""
+    args = [ctx.cli, "--machine", "cloud", "api", "-X", method, path, "--include", "--timeout", str(timeout)]
     if org and ctx.org:
-        headers["X-Org-Name"] = ctx.org
-    payload = json.dumps(body) if body is not None else None
-    if payload is not None:
-        headers["Content-Type"] = "application/json"
+        args += ["--org", ctx.org]
+    if body is not None:
+        args += ["--input", "-"]
+    try:
+        r = subprocess.run(args, cwd=ctx.dir, input=json.dumps(body) if body is not None else "",
+                           capture_output=True, text=True, timeout=timeout + 30)
+    except subprocess.TimeoutExpired:
+        return None, f"`spice cloud api` timed out after {timeout}s", None
+    except OSError as err:
+        return None, str(err), None
+    head, _, rest = r.stdout.partition("\n")
+    match = re.match(r"HTTP/\S+ (\d{3})\b", head)
+    if match:  # the API answered: status line, headers, a blank line, then the body
+        text = rest[1:] if rest.startswith("\n") else rest.partition("\n\n")[2]
+        return int(match.group(1)), text, None
+    problem = parse_json_tail(ANSI.sub("", r.stderr))
+    error = problem.get("error") if isinstance(problem, dict) and isinstance(problem.get("error"), dict) else None
+    return None, (error or {}).get("message") or ANSI.sub("", r.stderr).strip()[-500:] or f"exit code {r.returncode}", error
+
+
+def api(ctx, method, path, body=None, timeout=45, retries=2, org=True, soft=False):
+    """A Management API call through `spice cloud api`, which signs it with the Spice CLI's own sign-in: launch never
+    reads, holds, or passes a Spice Cloud credential. Returns (HTTP status, parsed body). A call that cannot reach the
+    API, or that the API rejects as unauthenticated, fails the command, or with soft=True returns (None, blocker)."""
+    blocker = cloud_api_blocker(ctx)
+    if blocker:
+        if soft:
+            return None, blocker
+        fail(blocker["message"], **blocker)
     for attempt in range(retries + 1):
-        code, text, _ = http(method, API + path, payload, headers, timeout)
-        if (code is None or code in (429, 502, 503, 504)) and attempt < retries:
+        code, text, error = cloud_call(ctx, method, path, body, timeout, org)
+        transient = code in (429, 502, 503, 504) or (code is None and (error or {}).get("code") in
+                                                      (None, "http_request_failed", "connection_failed"))
+        if transient and attempt < retries:
             time.sleep(3 * (attempt + 1))
             continue
         break
-    if code == 401:
-        fail("the Management API rejected the credential (401)", token_source=ctx.token_source,
-             hints=["The token expired or was revoked: `spice-launch.sh login DIR --force` signs in again."] + TOKEN_HELP)
+    if code == 401 or (code is None and (error or {}).get("code") in SIGN_IN_CODES):
+        found = {"blocker": "cloud_sign_in_missing", "message": text if code is None else
+                 "Spice Cloud rejected the Spice CLI's sign-in (401)", "cli_error": (error or {}).get("code"),
+                 "hints": ["`spice-launch.sh login DIR` signs the CLI in (`--force` signs in again, e.g. after the "
+                           "sign-in expired or as another user)."] + LOGIN_HELP}
+        if soft:
+            return None, found
+        fail(found.pop("message"), **found)
+    if code is None:
+        found = {"blocker": "cloud_api_failed", "message": f"{method} {path}: {text}", "cli_error": (error or {}).get("code")}
+        if soft:
+            return None, found
+        fail(found.pop("message"), **found)
     return code, as_json(text)
 
 
@@ -372,16 +374,13 @@ def parse_json_tail(text):
 
 
 def cli(ctx, *args, timeout=180, want_json=True):
-    """Run the CLI as the same identity as the API calls by handing it the resolved token."""
+    """Run the CLI, which signs Cloud commands with its own sign-in, as it does `spice cloud api`."""
     if not ctx.cli:
         fail("the Spice CLI is not installed or not on PATH", blocker="cli_missing",
              docs="https://spiceai.org/docs/installation")
-    env = dict(os.environ)
-    if args and args[0] == "cloud" and ctx.org:
-        env[org_token_var(ctx.org)] = ctx.token()
     try:
         r = subprocess.run([ctx.cli, *args], cwd=ctx.dir, capture_output=True, text=True,
-                           timeout=timeout, env=env, stdin=subprocess.DEVNULL)
+                           timeout=timeout, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return None, f"`spice {' '.join(args[:3])}` timed out after {timeout}s"
     except OSError as err:
@@ -730,14 +729,14 @@ def cmd_preflight(a):
         r = subprocess.run([ctx.cli, "version", "-o", "json"], capture_output=True, text=True, timeout=60)
         version = parse_json_tail(ANSI.sub("", r.stdout)) or {}
         result["cli"] = {"path": ctx.cli, "version": version.get("cli"), "runtime": version.get("runtime")}
-    token, source, problems = resolve_token(ctx.dir, ctx.org)
     org_names, project_names, linked = None, None, None
-    if not token:
-        blockers.append({"blocker": "management_token_missing", "problems": problems, "hints": TOKEN_HELP})
-    else:
-        ctx._token, ctx.token_source = token, source
-        result["credential"] = source
-        code, orgs = api(ctx, "GET", "/v1/orgs", org=False)
+    code, orgs = api(ctx, "GET", "/v1/orgs", org=False, soft=True) if ctx.cli else (None, None)
+    if code is None and orgs:
+        blockers.append(orgs)
+    elif code is not None and code != 200:
+        blockers.append({"blocker": "cloud_api_failed", "message": f"GET /v1/orgs: HTTP {code}: {error_text(orgs)}"})
+    elif code == 200:
+        result["credential"] = "the Spice CLI's sign-in"
         rows = orgs.get("orgs", []) if isinstance(orgs, dict) else []
         result["orgs_visible"] = len(rows)
         if not ctx.org:
@@ -745,13 +744,13 @@ def cmd_preflight(a):
         if ctx.org:
             match = next((o for o in rows if str(o.get("name", "")).lower() == ctx.org.lower()), None)
             if not match:
-                blockers.append({"blocker": "org_not_accessible", "message": f"The credential cannot act on {ctx.org}.",
+                blockers.append({"blocker": "org_not_accessible", "message": f"The CLI's sign-in cannot act on {ctx.org}.",
                                  "hint": "An OAuth client is pinned to the org that issued it; a user token reaches "
                                          "every org the user belongs to."})
             else:
                 result["role"] = match.get("role")
                 if match.get("role") not in ("owner", "admin"):
-                    warnings.append("Updating monitors needs organization admin; this credential's role is "
+                    warnings.append("Updating monitors needs organization admin; the signed-in role is "
                                     f"{match.get('role')}.")
                 code, limits = api(ctx, "GET", "/v1/limits")
                 if code == 200:
@@ -783,11 +782,11 @@ def cmd_preflight(a):
         result["spicepod"] = {"path": str(pod), "valid": ok, "components": counts}
         if not ok:
             blockers.append({"blocker": "spicepod_invalid", "validate": text[-1500:]})
-        env = local_env(ctx.dir)
+        local = local_names(ctx.dir)
         refs = []
         for key, stores in sorted(references(pod.read_text()).items()):
             name = key.upper()
-            ref = {"name": name, "stores": sorted(stores), "available_locally": bool(env.get(key) or env.get(name))}
+            ref = {"name": name, "stores": sorted(stores), "available_locally": key in local or name in local}
             for field, names in (("org_secret", org_names), ("project_secret", project_names), ("linked", linked)):
                 if names is not None:
                     ref[field] = name in names
@@ -795,15 +794,15 @@ def cmd_preflight(a):
                 ref["platform_secret"] = (f"{PLATFORM_SECRETS[name]}: never listed; `secrets` links it after create, "
                                           "or reports it missing if this organization has none")
             refs.append(ref)
-            if stores & {"secrets", "env"} and not CREDENTIAL_VAR.match(name) and not ref["available_locally"] and \
-                    org_names is not None and not ref["org_secret"] and not ref.get("project_secret") and \
-                    name not in PLATFORM_SECRETS:
-                warnings.append(f"{name} is not set locally, and {ctx.org} has no org secret of that name: get the value "
-                                "from the user (environment or .env.local) or have them create the org secret.")
+            if stores & {"secrets", "env"} and not CREDENTIAL_VAR.match(name) and org_names is not None and \
+                    not ref["org_secret"] and not ref.get("project_secret") and name not in PLATFORM_SECRETS:
+                warnings.append(f"{ctx.org} has no org secret {name}: after create, the user sets it on the project "
+                                f"(`spice cloud secrets set {name} --project ORG/NAME` prompts for the value), or "
+                                "creates the org secret for `secrets` to link. Launch never reads or uploads a value.")
         result["secret_references"] = refs
     result["blockers"], result["warnings"] = blockers, warnings
     if blockers:
-        result["next"] = "Resolve the blockers; installation and Cloud credentials are the user's to provide."
+        result["next"] = "Resolve the blockers; installing the CLI and signing it in are the user's to do."
     elif not pod:
         result["next"] = "Design spicepod.yaml for the scenario (see references/scenarios.md)."
     else:
@@ -817,15 +816,13 @@ DEVICE_URL = re.compile(r"(https://\S+/auth/token\?code=[A-Za-z0-9]+)")
 
 
 def working_credential(ctx):
-    """(source, orgs) for a stored credential the Management API accepts, else (None, problems)."""
-    token, source, problems = resolve_token(ctx.dir, ctx.org)
-    if not token:
-        return None, problems
-    code, text, _ = http("GET", API + "/v1/orgs", None, {"Authorization": f"Bearer {token}", "Accept": "application/json"})
+    """(source, orgs) when the Spice CLI is signed in and the Management API accepts it, else (None, problems)."""
+    code, data = api(ctx, "GET", "/v1/orgs", org=False, soft=True)
     if code != 200:
-        return None, problems + [f"{source} was rejected (HTTP {code}: {error_text(as_json(text))})"]
-    rows = (as_json(text) or {}).get("orgs", [])
-    return source, [{"name": o.get("name"), "role": o.get("role")} for o in rows if isinstance(o, dict)]
+        return None, [data.get("message") if code is None and isinstance(data, dict) else
+                      f"GET /v1/orgs: HTTP {code}: {error_text(data)}"]
+    rows = data.get("orgs", []) if isinstance(data, dict) else []
+    return "the Spice CLI's sign-in", [{"name": o.get("name"), "role": o.get("role")} for o in rows if isinstance(o, dict)]
 
 
 def alive(pid):
@@ -875,10 +872,9 @@ def cmd_login(a):
     if store == "env":
         ensure_gitignore(ctx.dir)
     log.parent.mkdir(parents=True, exist_ok=True)
-    env = {k: v for k, v in os.environ.items() if k != "SPICE_API_TOKEN"}
     with open(log, "w") as handle:
         proc = subprocess.Popen([ctx.cli, "cloud", "login", "-o", store, "subscription", "--device"], cwd=ctx.dir,
-                                stdin=subprocess.DEVNULL, stdout=handle, stderr=subprocess.STDOUT, env=env,
+                                stdin=subprocess.DEVNULL, stdout=handle, stderr=subprocess.STDOUT,
                                 start_new_session=True)  # keeps polling after this command returns
     code = url = None
     deadline = time.time() + 30
@@ -921,9 +917,9 @@ def cmd_local(a):
     ok, counts, text = validate(ctx)
     if not ok:
         fail("spice validate failed", validate=text[-2000:])
-    env = local_env(ctx.dir)
+    local = local_names(ctx.dir)
     missing = sorted(k.upper() for k, stores in references(pod.read_text()).items()
-                     if stores & {"secrets", "env"} and not (env.get(k) or env.get(k.upper())))
+                     if stores & {"secrets", "env"} and not (k in local or k.upper() in local))
     http_port, flight_port = free_port(), free_port()
     log = ctx.dir / STATE_DIR / "local-run.log"
     log.parent.mkdir(parents=True, exist_ok=True)
@@ -1094,24 +1090,40 @@ def cmd_create(a):
 
 
 def cmd_secrets(a):
+    """Make each secret the spicepod references available to the project without handling a value: link org
+    secrets by name, and list the rest for the user to set with `spice cloud secrets set`."""
     ctx = Ctx(a)
     pid = ctx.project_id()
     pod = find_pod(ctx.dir) or fail(f"no spicepod.yaml in {ctx.dir}")
     refs = references(pod.read_text())
-    env = local_env(ctx.dir)
+    local = local_names(ctx.dir)
     code, data = api(ctx, "GET", f"/v1/projects/{pid}/secrets")
     if code != 200:
         fail(f"could not list project secrets (HTTP {code}: {error_text(data)})")
     names = {s.get("name") for s in data.get("secrets", [])} if isinstance(data, dict) else set()
-    linked = linked_org_secrets(ctx, pid)  # None: this credential cannot list them
+    linked = linked_org_secrets(ctx, pid)  # None: this sign-in cannot list them
     org_names = org_secret_names(ctx)
-    force = set(a.set or [])
     rows = []
 
-    def push(row, value):
-        code, resp = api(ctx, "POST", f"/v1/projects/{pid}/secrets", {"name": row["name"], "value": value})
-        rows.append({**row, "status": "pushed" if code in (200, 201) else "push_failed",
-                     **({} if code in (200, 201) else {"error": error_text(resp)})})
+    def link(row, name):
+        # Platform-managed org secrets (SCP_OPENAI_API_KEY) are linkable but never listed, so the link is the test.
+        code, resp = api(ctx, "PUT", f"/v1/projects/{pid}/org-secrets/{name}")
+        if code in (200, 201):
+            rows.append({**row, "status": "linked", **({"note": f"Platform-managed: {PLATFORM_SECRETS[name]}."}
+                                                       if name in PLATFORM_SECRETS else {})})
+        elif code == 404:
+            rows.append({**row, "status": "missing", "set_with": f"spice cloud secrets set {name} --project {ctx.ref}",
+                         "available_locally": name in local,
+                         "note": f"Not a project secret and not an org secret of {ctx.org}." + (
+                             f" {name} is {PLATFORM_SECRETS[name]}; this organization does not have it (accounts "
+                             "created before the credit existed do not), so point the spicepod at the user's own key."
+                             if name in PLATFORM_SECRETS else "")})
+        elif code == 403 and org_names is None:
+            rows.append({**row, "status": "unverified", "error": f"HTTP {code}: {error_text(resp)}",
+                         "note": "Could not check whether an org secret of this name exists; the runtime's startup "
+                                 "check during deploy settles it."})
+        else:
+            rows.append({**row, "status": "link_failed", "error": f"HTTP {code}: {error_text(resp)}"})
 
     for key, stores in sorted(refs.items()):
         name = key.upper()  # the env store upper-cases keys, and Cloud injects secrets as env
@@ -1119,64 +1131,31 @@ def cmd_secrets(a):
         if not stores & {"secrets", "env"}:
             rows.append({**row, "status": "external_store",
                          "note": "Resolved by a non-env secret store at runtime; not managed here."})
-            continue
-        if CREDENTIAL_VAR.match(name):
+        elif CREDENTIAL_VAR.match(name):
             rows.append({**row, "status": "refused", "note": "Spice Cloud management credentials never go to the runtime."})
-            continue
-        if not SECRET_NAME.match(name):
+        elif not SECRET_NAME.match(name):
             rows.append({**row, "status": "invalid_name"})
-            continue
-        value = env.get(key) or env.get(name)
-        if name in force or key in force:
-            if value:
-                push(row, value)
-            else:
-                rows.append({**row, "status": "push_failed", "error": "--set needs the value in the environment, "
-                                                                      ".env.local, or .env"})
         elif name in names:
             rows.append({**row, "status": "project_secret"})
         elif linked is not None and name in linked:
             rows.append({**row, "status": "org_secret_linked"})
-        elif org_names is not None and name in org_names:
-            # An org secret reaches a project only through a link; a local value of the same name is not pushed,
-            # so a personal key never shadows the organization's.
-            code, resp = api(ctx, "PUT", f"/v1/projects/{pid}/org-secrets/{name}")
-            ok = code in (200, 201)
-            rows.append({**row, "status": "linked" if ok else "link_failed",
-                         **({"error": f"HTTP {code}: {error_text(resp)}"} if not ok else {}),
-                         **({"note": "The org secret is used, not the local value; `--set " + name + "` stores the "
-                                     "local value as a project secret, which takes precedence."} if ok and value else {})})
-        elif value:
-            push(row, value)
         else:
-            # Platform-managed org secrets (SCP_OPENAI_API_KEY) are linkable but never listed: the link is the test.
-            code, resp = api(ctx, "PUT", f"/v1/projects/{pid}/org-secrets/{name}")
-            if code in (200, 201):
-                rows.append({**row, "status": "linked", **({"note": f"Platform-managed: {PLATFORM_SECRETS[name]}."}
-                                                           if name in PLATFORM_SECRETS else {})})
-            elif code == 404:
-                rows.append({**row, "status": "missing", "note": f"Not a project secret, not an org secret of "
-                             f"{ctx.org}, and not set locally." + (
-                                 f" {name} is {PLATFORM_SECRETS[name]}; this organization does not have it (accounts "
-                                 "created before the credit existed do not), so use the user's own key."
-                                 if name in PLATFORM_SECRETS else "")})
-            else:
-                rows.append({**row, "status": "unverified" if code == 403 else "link_failed",
-                             "error": f"HTTP {code}: {error_text(resp)}",
-                             "note": "Could not check whether an org secret of this name exists; the runtime's startup "
-                                     "check during deploy settles it."})
-    failed = [r for r in rows if r["status"] in ("push_failed", "link_failed", "invalid_name", "missing")]
+            link(row, name)
+    missing = [r for r in rows if r["status"] == "missing"]
+    failed = [r for r in rows if r["status"] in ("link_failed", "invalid_name")]
     unverified = [r["name"] for r in rows if r["status"] == "unverified"]
     result = {"project": ctx.ref, "secrets": rows, "unverified": unverified,
-              "note": "Values come from the environment, .env.local, or .env and go only to the Management API; org "
-                      "secrets are linked by name and their values never leave Spice Cloud.",
+              "note": "Launch reads and uploads no secret values: org secrets are linked by name, and their values "
+                      "never leave Spice Cloud. The user sets any other secret on the project themselves.",
               "next": f"spice-launch.sh deploy {ctx.dir}"}
-    if failed:
+    if missing or failed:
         fail("some secrets are not available to the project", **result, hints=[
-            "missing: put the value in the environment or .env.local and run secrets again, or create an org secret "
-            "of that name (organization Settings -> Secrets) and run secrets again to link it. A platform name such "
-            "as SCP_OPENAI_API_KEY is reserved and cannot be created: point the spicepod at the user's own key.",
-            "link_failed or push_failed with 403: the credential needs secrets:write and a role above viewer."])
+            "missing: give the user each `set_with` command to run in their own terminal; it prompts for the value "
+            "without echoing it (or reads it from standard input with `-`). Never run it with the value yourself. "
+            "Or the user creates an org secret of that name (organization Settings -> Secrets). Then run secrets "
+            "again. A platform name such as SCP_OPENAI_API_KEY is reserved and cannot be created: point the "
+            "spicepod at the user's own key.",
+            "link_failed with 403: the sign-in needs secrets:write and a role above viewer."])
     emit(result)
 
 
@@ -1602,20 +1581,15 @@ MONITORS = [
 
 
 def targets_from(a):
-    env = local_env(project_dir(a.dir))
     targets = []
     if a.email:
         targets.append({"type": "email", "emails": a.email, "recipientUserIds": []})
     if a.slack:
         targets.append({"type": "slack", "channelId": a.slack})
     if a.webhook:
-        hook = {"type": "http", "url": a.webhook, "method": "POST"}
-        if a.webhook_token_env:
-            token = env.get(a.webhook_token_env)
-            if not token:
-                fail(f"--webhook-token-env {a.webhook_token_env} is not set")
-            hook["token"] = token
-        targets.append(hook)
+        # No token: launch never handles one. A token the user adds in the portal is write-only, and an update that
+        # names the same URL without a token keeps it.
+        targets.append({"type": "http", "url": a.webhook, "method": "POST"})
     return targets
 
 
@@ -1764,6 +1738,10 @@ def cmd_monitors(a):
     if not live:
         fail("no requested monitor is enabled and verified", **result)
     incomplete = any(r["status"] == "template_unavailable" for r in rows)
+    if a.webhook:
+        result["webhook_token"] = ("Launch sends no webhook token. If the destination needs one, the user adds it to "
+                                   "the webhook target in the portal (project Monitors); it is write-only, and later "
+                                   "monitors runs with the same --webhook URL keep it.")
     emit({**result, "status": "monitoring_incomplete" if incomplete else "monitored",
           "next": f"spice-launch.sh fire-drill {ctx.dir}  (sends firing and recovery notifications)"})
 
@@ -1780,15 +1758,13 @@ def cmd_fire_drill(a):
         fail("fire drill requires an enabled launch monitor; run monitors first")
     targets = next((alert_targets(m) for m in launch_monitors if alert_targets(m)), [])
     webhook = next((t for t in targets if t.get("type") == "http"), None)
-    if webhook:
-        if a.webhook_token_env:
-            token = local_env(ctx.dir).get(a.webhook_token_env)
-            if not token:
-                fail(f"--webhook-token-env {a.webhook_token_env} is not set")
-            webhook["token"] = token
-        elif not a.webhook_no_token:
-            fail("webhook tokens cannot be read back; supply --webhook-token-env VAR or --webhook-no-token for an unauthenticated destination",
-                 hints=["The portal's Send test notification uses the saved token but checks delivery only."])
+    webhook_note = None
+    if webhook and not a.webhook_no_token:
+        # A saved webhook token is write-only and launch never handles one, so the temporary monitor cannot carry it.
+        targets = [t for t in targets if t.get("type") != "http"]
+        webhook_note = (f"The webhook {webhook.get('url')} was left out of the drill: its token is write-only, and "
+                        "launch never handles one. Use the portal's Send test notification for it (it checks delivery "
+                        "only), or rerun with --webhook-no-token if the destination takes no token.")
     stale = existing.get(DRILL.lower())
     if stale:
         code, resp = api(ctx, "DELETE", f"/v1/projects/{pid}/monitors/{stale['id']}")
@@ -1836,7 +1812,8 @@ def cmd_fire_drill(a):
     result = {"project": ctx.ref, "fired": bool(fired), "fired_at": fired, "seconds": round(time.time() - started),
               "template": template_id,
               "resolved": bool(fired and resolved and resolved >= fired), "resolved_at": resolved,
-              "notification_targets": notification_targets, "delivery_confirmed": False, "drill_monitor_deleted": cleaned}
+              "notification_targets": notification_targets, "delivery_confirmed": False, "drill_monitor_deleted": cleaned,
+              **({"webhook_not_drilled": webhook_note} if webhook_note else {})}
     ctx.save(fire_drill={**result, "at": now()})
     if not cleaned:
         fail("drill monitor cleanup failed; retry DELETE on the same ID", **result, id=drill_id)
@@ -1971,7 +1948,7 @@ Every task works with the `spice` CLI alone. `spice-launch.sh` (from the launch 
 | Deploy a spicepod change | `spice cloud project update --project {ctx.ref} --spicepod spicepod.yaml`, then `spice cloud deploy --project {ctx.ref} --wait --timeout 10m`; or `spice-launch.sh deploy .`, which also diagnoses a stuck rollout and confirms the endpoint serves the new spicepod |
 | Re-run the end-to-end checks | `spice-launch.sh verify .` (datasets, models, MCP, latency) |
 | Roll back | check out the previous `spicepod.yaml` from version control and deploy it the same way |
-| Rotate a source credential | `spice-launch.sh secrets . --set NAME` reads the new value from the environment or `.env.local` (`spice cloud secrets set NAME VALUE` works too, but puts the value in shell history), then deploy |
+| Rotate a source credential | Update the org secret in the portal, or run `spice cloud secrets set NAME --project {ctx.ref}` (it prompts for the value without echoing it; never pass the value as an argument), then deploy |
 | Rotate API keys without downtime | `spice cloud api-keys --project {ctx.ref} --regenerate 2`, move clients to key 2, then `--regenerate 1` |
 | Scale | `spice cloud project update --project {ctx.ref} --replicas N` (or `--cpu`, `--memory`), then deploy |
 | Change an alert | `spice-launch.sh monitors .` with new flags updates monitors in place; or edit it in the portal |
@@ -1987,12 +1964,11 @@ Models: {', '.join(f'`{m[0]}`' for m in model_rows)}. The model answers with the
 spicepod `tools` param grants (e.g. `sql` over the datasets).
 
 ```python
-import os
 from openai import OpenAI
 
 client = OpenAI(
     base_url="{endpoint}/v1",
-    api_key=os.environ["SPICE_API_KEY"],
+    api_key="YOUR_SPICE_API_KEY",  # the project API key, from your secret store
     # Non-streaming chat completions on Spice Cloud fail with 502 when the client asks for a
     # compressed response, which the SDK does by default. Streaming is unaffected.
     default_headers={{"Accept-Encoding": "identity"}},
@@ -2004,21 +1980,16 @@ reply = client.chat.completions.create(
 print(reply.choices[0].message.content)
 ```
 
-TypeScript: `new OpenAI({{ baseURL: "{endpoint}/v1", apiKey: process.env.SPICE_API_KEY,
+TypeScript: `new OpenAI({{ baseURL: "{endpoint}/v1", apiKey: "YOUR_SPICE_API_KEY",
 defaultHeaders: {{ "Accept-Encoding": "identity" }} }})`.
 
 """
     agents = f"""# Connect agents and apps to {ctx.name}
 
-Every client authenticates with a project API key. Get one with
-`spice cloud api-keys --project {ctx.ref}` and export it; keys look like `<id>|<hex>`, so quote
-them in shell and `.env` files:
-
-```bash
-export SPICE_API_KEY='<api key>'
-```
-
-Send it as `X-API-Key: $SPICE_API_KEY` or `Authorization: Bearer $SPICE_API_KEY`.
+Every client authenticates with a project API key, sent as `X-API-Key: YOUR_SPICE_API_KEY` or
+`Authorization: Bearer YOUR_SPICE_API_KEY`. Get one with `spice cloud api-keys --project {ctx.ref}`
+and put it where each example says `YOUR_SPICE_API_KEY`, in a user-level config or your secret
+store, never in a committed file. Keys look like `<id>|<hex>`, so quote them in a shell.
 
 ## MCP (agents)
 
@@ -2028,36 +1999,32 @@ Endpoint: `{endpoint}/v1/mcp` (Streamable HTTP). Agents get tools such as `sql`,
 Claude Code, for yourself in every directory (stores the key in your `~/.claude.json`):
 
 ```bash
-claude mcp add --scope user --transport http {ctx.name} {endpoint}/v1/mcp --header "X-API-Key: $SPICE_API_KEY"
+claude mcp add --scope user --transport http {ctx.name} {endpoint}/v1/mcp --header "X-API-Key: YOUR_SPICE_API_KEY"
 claude mcp list   # expect: {ctx.name}: {endpoint}/v1/mcp (HTTP) - ✔ Connected
 ```
 
-Claude Code, shared through a committed `.mcp.json` (single quotes keep the key out of the file;
-each user sets `SPICE_API_KEY` and approves the server on first use):
-
-```bash
-claude mcp add --scope project --transport http {ctx.name} {endpoint}/v1/mcp --header 'X-API-Key: ${{SPICE_API_KEY}}'
-```
+To share the server with a team through a committed config, commit only the URL and have each
+person supply their own key in a user-level setting, as their client documents.
 
 Codex (`~/.codex/config.toml`):
 
 ```toml
 [mcp_servers.{ctx.name.replace('-', '_')}]
 url = "{endpoint}/v1/mcp"
-env_http_headers = {{ "X-API-Key" = "SPICE_API_KEY" }}
+http_headers = {{ "X-API-Key" = "YOUR_SPICE_API_KEY" }}
 ```
 
-Cursor (`.cursor/mcp.json`):
+Cursor (`~/.cursor/mcp.json`):
 
 ```json
-{{"mcpServers": {{"{ctx.name}": {{"url": "{endpoint}/v1/mcp", "headers": {{"X-API-Key": "${{env:SPICE_API_KEY}}"}}}}}}}}
+{{"mcpServers": {{"{ctx.name}": {{"url": "{endpoint}/v1/mcp", "headers": {{"X-API-Key": "YOUR_SPICE_API_KEY"}}}}}}}}
 ```
 
 {chat_section}
 ## SQL over HTTP
 
 ```bash
-curl -s {endpoint}/v1/sql -H "X-API-Key: $SPICE_API_KEY" -H 'Content-Type: text/plain' \\
+curl -s {endpoint}/v1/sql -H "X-API-Key: YOUR_SPICE_API_KEY" -H 'Content-Type: text/plain' \\
   -d 'SELECT * FROM {quote_ident(ds_rows[0][0]) if ds_rows else 'my_dataset'} LIMIT 5'
 ```
 
@@ -2148,10 +2115,10 @@ def main():
     p = add("login", cmd_login, help_text="sign in to Spice Cloud with a device code (sign-up included)")
     p.add_argument("--wait", action="store_true", help="wait for the user to approve the code from a previous login")
     p.add_argument("--timeout", type=int, default=300)
-    p.add_argument("--force", action="store_true", help="sign in again even if a working credential exists")
-    p.add_argument("--store", choices=["keychain", "env"], help="where the CLI saves the credential "
+    p.add_argument("--force", action="store_true", help="sign in again even if the CLI is already signed in")
+    p.add_argument("--store", choices=["keychain", "env"], help="where the CLI saves its sign-in "
                    "(default: keychain on macOS, else .env in DIR)")
-    add("preflight", cmd_preflight, help_text="check the CLI, Cloud credential, org, limits, and spicepod")
+    add("preflight", cmd_preflight, help_text="check the CLI, its Cloud sign-in, org, limits, and spicepod")
     p = add("local", cmd_local, help_text="smoke-run the spicepod on a local runtime, then stop it")
     p.add_argument("--timeout", type=int, default=120)
     p.add_argument("--anyway", action="store_true", help=argparse.SUPPRESS)  # older instructions; local always runs
@@ -2162,8 +2129,7 @@ def main():
     p.add_argument("--replicas", type=int)
     p.add_argument("--channel", default="stable", choices=["stable", "preview", "nightly"])
     p.add_argument("--description")
-    p = add("secrets", cmd_secrets, help_text="store the spicepod's secrets as project secrets")
-    p.add_argument("--set", action="append", help="push NAME from the local environment even if it exists")
+    add("secrets", cmd_secrets, help_text="link org secrets and list the secrets the user must set")
     p = add("deploy", cmd_deploy, help_text="upload the spicepod, deploy, and confirm the new version serves")
     p.add_argument("--timeout", type=int, default=600)
     p.add_argument("--init-timeout", type=int, default=180,
@@ -2181,17 +2147,15 @@ def main():
     p.add_argument("--profile", choices=["demo", "poc", "production"])
     p.add_argument("--email", action="append")
     p.add_argument("--slack", help="Slack channel ID (C...), with Slack connected to the org")
-    p.add_argument("--webhook", help="public HTTPS URL that receives alert POSTs")
-    p.add_argument("--webhook-token-env", help="variable holding the webhook's bearer token")
+    p.add_argument("--webhook", help="public HTTPS URL that receives alert POSTs (the user adds any token in the portal)")
     p.add_argument("--latency-ms", type=int)
     p.add_argument("--query-failure-rate", type=float, default=0.05, help="failed queries per second (default 0.05 = 3/min)")
     p.add_argument("--enable-disabled", action="store_true", help="re-enable selected launch monitors only with the user's approval")
     p.add_argument("--dry-run", action="store_true")
     p = add("fire-drill", cmd_fire_drill, help_text="record drill firing and recovery, then remove it; recipients confirm delivery")
     p.add_argument("--timeout", type=int, default=420)
-    group = p.add_mutually_exclusive_group()
-    group.add_argument("--webhook-token-env", help="variable holding the saved webhook's bearer token (not printed)")
-    group.add_argument("--webhook-no-token", action="store_true", help="confirm the saved webhook requires no bearer token")
+    p.add_argument("--webhook-no-token", action="store_true",
+                   help="include the saved webhook, confirming it requires no bearer token")
     add("handoff", cmd_handoff, help_text="write RUNBOOK.md and AGENT-CONNECT.md")
     add("status", cmd_status, help_text="one-shot health: deployment, instances, datasets, alerts, problems")
     add("pause", cmd_pause, help_text="tear the runtime down, keeping the project; the next deploy resumes it")

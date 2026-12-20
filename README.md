@@ -229,15 +229,17 @@ related commands; configuration topics are not invented CLI subcommands.
 | `search` | `spice search`, `/v1/search`, SDK search methods |
 | `chat` / `models` | `spice chat`, `spice models`, OpenAI-compatible APIs and provider configuration |
 | `datasets` / `connectors` | Dataset and catalog configuration, `spice datasets`, `/v1/datasets` |
-| `cloud` | Available `spice cloud` commands, the Cloud Management API, and the management MCP server (`https://api.spice.ai/mcp`) |
-| `launch` | `spice cloud login`/`project`/`deploy`/`status`/`logs`, Management API monitors, forks, org-secret links, and pause, `/v1/sql`, `/v1/chat/completions`, `/v1/mcp` |
+| `cloud` | Available `spice cloud` commands, `spice cloud api` (Management API; CLI v2.5.0+), and the management MCP server (`https://api.spice.ai/mcp`) |
+| `launch` | `spice cloud login`/`project`/`deploy`/`status`/`logs`, and through `spice cloud api` (CLI v2.5.0+) Management API monitors, forks, org-secret links, and pause; `/v1/sql`, `/v1/chat/completions`, `/v1/mcp` |
 | `sdk` | Client construction, endpoints, credentials, typed results, and language-specific methods |
 | `spicepod`, `acceleration`, `accelerators`, `cache`, `secrets` | Runtime configuration and related operations |
 | `terraform` / `cookbook` | Infrastructure as code and documented recipe workflows |
 | `use-case` | Public docs, cookbook, and guides; no runtime or account needed |
 
 Cloud runtime calls use project endpoints and project API keys. Cloud management operations
-use the Management API and its access tokens. SDK versions are checked independently of the
+use the Management API through the management MCP server's OAuth sign-in or the Spice CLI's own
+sign-in (`spice cloud api`): the skills never read a credential from your machine, and Cloud secret
+values are set by you (`spice cloud secrets set NAME` prompts for them). SDK versions are checked independently of the
 runtime version. Installing individual skills without the plugin uses their short names,
 such as `$sql`; plugin installs use `$spiceai:sql` or `/spiceai:sql` in the corresponding agent.
 

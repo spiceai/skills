@@ -28,6 +28,9 @@ jobs:
       - name: Test packaging and publishing safeguards
         run: make test-distribution
 
+      - name: Test the bundled skill scripts
+        run: make test-scripts
+
       - name: Build the marketplace submission preview
         run: make release-preview
 

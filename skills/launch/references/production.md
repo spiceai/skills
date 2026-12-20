@@ -7,7 +7,7 @@ Cloud managed projects running Spice v2.3.x (checked against v2.3.2).
 
 | Area | Done when |
 | --- | --- |
-| Credentials | Source credentials are org secrets linked to the project, or project secrets; none in the spicepod or the repo. People sign in with `spice-launch.sh login` (device code); automation uses an OAuth client (`SPICE_CLOUD_CLIENT_ID`/`SECRET`), not a person's token |
+| Credentials | Source credentials are org secrets linked to the project, or project secrets; none in the spicepod or the repo. People sign in with `spice-launch.sh login` (device code); automation signs its CLI in with an OAuth client (`spice cloud login api`), not a person's token |
 | Source access | Each source uses a dedicated read-only user; Postgres uses `pg_sslmode: verify-full`; network allowlists cover Spice Cloud |
 | Freshness | Every accelerated dataset has a `refresh_check_interval` (or CDC) that matches what the user said "fresh" means |
 | Capacity | The accelerated total fits well under half the memory limit; `spice cloud metrics` shows headroom after `verify` |
@@ -43,9 +43,9 @@ Cloud managed projects running Spice v2.3.x (checked against v2.3.2).
 
 ## Secrets and keys
 
-- Rotate a source credential: update the value where it lives (the environment or `.env.local`
-  for `spice-launch.sh secrets DIR --set NAME`; the org secret in the portal), then deploy. The
-  runtime reads secrets at startup only.
+- Rotate a source credential: the user updates the value where it lives (the org secret in the
+  portal, or the project secret with `spice cloud secrets set NAME --project ORG/NAME`, which prompts
+  for it), then deploy. The runtime reads secrets at startup only.
 - Org secrets reach a project through links (`GET`/`PUT`/`DELETE /v1/projects/{id}/org-secrets/{name}`
   in the Management API); `spice-launch.sh secrets` creates them by name. A project secret of the
   same name shadows the org secret.
@@ -77,7 +77,8 @@ Cloud managed projects running Spice v2.3.x (checked against v2.3.2).
   released for managed projects. An enabled monitor or quiet failure counter does not prove a
   healthy endpoint. Inspect telemetry and investigate unavailable prerequisites. Run an external
   canary every few minutes, for example a scheduler that runs `spice-launch.sh status DIR` or
-  `curl -sf -H "X-API-Key: $SPICE_API_KEY" ENDPOINT/v1/ready` and alerts when it fails.
+  `curl -sf -H "X-API-Key: YOUR_SPICE_API_KEY" ENDPOINT/v1/ready` (the scheduler fills in the project
+  API key from its own secret store) and alerts when it fails.
 - **Replicas and MCP.** An MCP session (`Mcp-Session-Id`) lives in the memory of the instance that
   created it, and with more than one replica, requests in a session reach other instances: in
   testing, 31 of 75 tool calls across 15 sessions failed with `404 Session not found` on 2

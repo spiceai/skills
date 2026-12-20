@@ -23,12 +23,16 @@ README.md
 - Must include `SKILL.md` with frontmatter (`name`, `description`) and usage docs
 - Keep `SKILL.md` under 500 lines — put detailed reference material in separate files
 - Scripts use `#!/bin/bash`, `set -e`, stderr for status, stdout for JSON output
+- Scripts never read a credential from the user's machine (environment, `.env` files, keychain) to
+  send it: they reach Spice Cloud through `spice cloud api`, which signs with the CLI's sign-in, and
+  leave secret values to the user (`spice cloud secrets set NAME` prompts). Examples use placeholders
+  such as `YOUR_SPICE_API_TOKEN`. `make check` enforces it
 - Scripts that make HTTP requests send the User-Agent `spice-skills/<plugin version> (<skill>; +https://github.com/spiceai/skills)`,
   never a library default or a browser's. `make check-versions` enforces it, so bump it with the version
 - Only public runtime skills belong in `skills/`, which plugin loaders discover
   automatically. Keep private maintainer skills in the gitignored `.private/skills/`
   directory; never commit or package them.
-- Distribution changes must pass `make check test-distribution release-preview`.
+- Distribution changes must pass `make check test-distribution test-scripts release-preview`.
   See `docs/publishing.md`: GitHub release automation prepares Claude, OpenAI,
   Copilot, and Grok submissions; it does not imply external marketplace approval.
 

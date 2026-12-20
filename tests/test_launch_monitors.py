@@ -32,14 +32,14 @@ class LaunchMonitorTests(unittest.TestCase):
         self.drill_resolves = True
         self.args = SimpleNamespace(
             dir="/unused", profile="demo", email=None, slack=None, webhook=None,
-            webhook_token_env=None, webhook_no_token=False, latency_ms=None,
+            webhook_no_token=False, latency_ms=None,
             query_failure_rate=0.05, dry_run=False, enable_disabled=False, timeout=5,
         )
         self.ns.update(
             Ctx=lambda a: self.ctx, api=self.api, status=lambda msg: None,
             emit=self.emit, get_project=lambda ctx, pid: {"config": {"spicepod": {}}},
             data_plane=lambda ctx: ("https://example.com", "key", None),
-            sql=Mock(), local_env=lambda directory: {"HOOK_TOKEN": "private-token"},
+            sql=Mock(),
             now=lambda: "2026-10-07T12:00:00Z",
             MONITORS=[self.ns["MONITORS"][0]],
         )
@@ -225,22 +225,38 @@ class LaunchMonitorTests(unittest.TestCase):
         self.assertFalse(self.run_command("cmd_fire_drill").ok)
         self.assertNotIn("POST", [call[0] for call in self.calls])
 
-    def test_drill_stops_before_mutation_without_webhook_credentials(self):
-        self.existing(targets=[{"type": "http", "url": "https://example.com/alerts"}])
-        self.assertFalse(self.run_command("cmd_fire_drill").ok)
-        self.assertNotIn("POST", [call[0] for call in self.calls])
-
-    def test_drill_copies_webhook_token_without_printing_it(self):
-        self.existing(targets=[{"type": "http", "url": "https://example.com/alerts"}])
-        self.args.webhook_token_env = "HOOK_TOKEN"
+    def test_drill_leaves_a_saved_webhook_out_because_its_token_is_write_only(self):
+        self.existing(targets=[{"type": "http", "url": "https://example.com/alerts"},
+                               {"type": "email", "emails": ["oncall@example.com"]}])
         result = self.run_command("cmd_fire_drill")
         self.assertTrue(result.ok)
         body = next(call[2] for call in self.calls if call[0] == "POST")
-        self.assertEqual(body["targets"][0]["token"], "private-token")
-        self.assertNotIn("private-token", str(result.data))
-        self.assertEqual(result.data["status"], "alert_fired")
+        self.assertEqual([t["type"] for t in body["targets"]], ["email"])
+        self.assertIn("https://example.com/alerts", result.data["webhook_not_drilled"])
+        self.assertEqual(result.data["notification_targets"], ["email"])
         self.assertFalse(result.data["delivery_confirmed"])
-        self.assertEqual(result.data["notification_targets"], ["http"])
+
+    def test_drill_with_only_a_webhook_falls_back_to_the_default_target(self):
+        self.existing(targets=[{"type": "http", "url": "https://example.com/alerts"}])
+        result = self.run_command("cmd_fire_drill")
+        self.assertTrue(result.ok)
+        body = next(call[2] for call in self.calls if call[0] == "POST")
+        self.assertNotIn("targets", body)
+        self.assertIn("webhook_not_drilled", result.data)
+
+    def test_no_request_carries_a_webhook_token(self):
+        self.args.webhook = "https://example.com/alerts"
+        result = self.run_command()
+        self.assertTrue(result.ok)
+        self.assertIn("portal", result.data["webhook_token"])
+        self.existing(targets=[{"type": "http", "url": "https://example.com/alerts"}])
+        self.args.webhook_no_token = True
+        self.run_command("cmd_fire_drill")
+        bodies = [call[2] for call in self.calls if call[0] in ("POST", "PATCH") and call[2]]
+        self.assertTrue(bodies)
+        for body in bodies:
+            for target in body.get("targets", []):
+                self.assertNotIn("token", target)
 
     def test_drill_can_copy_explicit_unauthenticated_webhook(self):
         self.existing(targets=[{"type": "http", "url": "https://example.com/alerts"}])
