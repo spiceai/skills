@@ -21,15 +21,15 @@ and exits 1 with `error`, `hints`, and `next` when something is wrong.
 
 | Command | What it does |
 | --- | --- |
-| `login DIR [--wait] [--force]` | Signs in to Spice Cloud: returns at once when this machine has a working credential, else starts a device login and returns a `url` and `code` for the user to approve (sign-up included). `--wait` confirms the credential and lists the user's orgs |
-| `preflight DIR [--project ORG/NAME]` | CLI and runtime versions, the Cloud credential and its role in the org (or the orgs it can use), plan limits, regions, spicepod validity, and where each secret reference can come from (local value, org secret, project secret) |
+| `login DIR [--wait] [--force]` | Signs the Spice CLI in to Spice Cloud: returns at once when it already is, else starts a device login and returns a `url` and `code` for the user to approve (sign-up included). `--wait` confirms the credential and lists the user's orgs |
+| `preflight DIR [--project ORG/NAME]` | CLI and runtime versions, the CLI's Cloud sign-in and its role in the org (or the orgs it can use), plan limits, regions, spicepod validity, and where each secret reference can come from (org secret, project secret, or the user) |
 | `local DIR` | Optional: runs the spicepod on a local runtime, queries every dataset and view, then stops that PID. Components whose secrets exist only in Cloud are reported (`needs_cloud_secret`), not failed |
 | `create DIR --project ORG/NAME [--region R] [--base ORG/BASE] [--profile P] [--replicas N]` | Creates a managed project (`--kind set`), or forks a base project to inherit its project secrets, on the `stable` channel. Reuses an existing project |
-| `secrets DIR [--set NAME]` | Makes each `${ secrets:NAME }` the spicepod uses available to the project: links the org secret of that name, or stores the value from the environment, `.env.local`, or `.env` as a project secret. Fails on a secret it finds nowhere |
+| `secrets DIR` | Makes each `${ secrets:NAME }` the spicepod uses available to the project without reading a value: keeps project secrets, links the org secret of that name, and lists each other as `missing` with the `spice cloud secrets set` command the user runs. Fails while one is missing |
 | `deploy DIR [--timeout S] [--init-timeout S]` | Uploads the spicepod, deploys (resuming a paused project), and watches the new instance. It stops early on an unresolved secret, a dataset stuck in Error, a federated dataset stuck Initializing, or a model that fails to load, then confirms the endpoint serves the new spicepod |
 | `verify DIR [--sql Q]... [--ask Q --expect A] [--search T] [--nsql Q]` | Checks readiness, rows from every dataset and view, model answers (including a tool-grounded answer), embeddings, and an MCP session of several `sql` calls. Measures p50/p99 latency |
 | `monitors DIR --profile P [--email E]... [--slack C] [--webhook URL] [--enable-disabled]` | Creates or updates the profile's alerts in place and reads them back. Preserves disabled state unless explicitly approved; reports incomplete coverage |
-| `fire-drill DIR [--webhook-token-env VAR \| --webhook-no-token]` | Tests metric evaluation using failed queries, or a temporary memory condition when that template is unavailable. Records recovery, then deletes the monitor. Sends real notifications; recipients must confirm delivery |
+| `fire-drill DIR [--webhook-no-token]` | Tests metric evaluation using failed queries, or a temporary memory condition when that template is unavailable. Records recovery, then deletes the monitor. Sends real notifications; recipients must confirm delivery. Leaves a saved webhook out unless `--webhook-no-token` |
 | `handoff DIR` | Writes `RUNBOOK.md` and `AGENT-CONNECT.md` from the live project; a re-run replaces only the text between its markers |
 | `status DIR` | One-shot health: deployment, instances, unhealthy datasets, alerts and when they last fired, recent problems |
 | `pause DIR` | Tears the runtime down and keeps the project, secrets, keys, and monitors; the next `deploy` resumes it |
@@ -43,9 +43,10 @@ to `.env`) adds `.env`, `.env.local`, `.spice-launch/`, and `.spice/` to `DIR/.g
 Written for **Spice v2.4.x** (checked against v2.4.5) and the Spice.ai Cloud Management API as
 tested in October 2026. What to check:
 
-- **The local CLI**: `spice version` (also `spice version -o json`). The helper needs `spice cloud`
-  subcommands from CLI v2.3.x (`project create --kind`, `deploy`, `status`, `logs`, `datasets
-  --instance`). Older CLIs lack some of them, so read `spice cloud --help` before working around a
+- **The local CLI**: `spice version` (also `spice version -o json`). The helper needs CLI **v2.5.0+**
+  for `spice cloud api`, which signs its Management API calls (`preflight` reports `cli_too_old`
+  before then), and the `spice cloud` subcommands from v2.3.x (`project create --kind`, `deploy`,
+  `status`, `logs`, `datasets --instance`). Older CLIs lack some of them, so read `spice cloud --help` before working around a
   missing command. Installation and upgrades are user-managed: link
   [the installation docs](https://spiceai.org/docs/installation), never run an installer.
 - **The project's runtime**: Cloud resolves it from the project's channel (`stable` by default here).
@@ -60,6 +61,7 @@ tested in October 2026. What to check:
 | --- | --- | --- |
 | `spice cloud project create NAME --region R` | Without `--kind` it creates a Cloud Connect project, which Spice does not run (and `--region` is rejected) | `--kind set --region R` (the helper does this) |
 | Management API `/v1/apps` routes, `cname` | Deprecated in Aug 2026 (still served) | `/v1/projects`, `region` |
+| A token or OAuth client the helper read from the environment or `.env` files; `secrets --set NAME`; `--webhook-token-env` | Removed: the helper reads no credential or secret value | The CLI's sign-in (`login`, `spice cloud login api`); `spice cloud secrets set NAME` run by the user; a webhook token saved in the portal |
 | MCP over SSE (`/v1/mcp/sse`) | Changed in v2.0.0 | Streamable HTTP at `/v1/mcp` |
 | `query_latency_p95` monitor | Closed to new monitors | `query_latency_p99` |
 | `memory_working_set` threshold in bytes | Now percent of the instance memory limit (values above 1000 still mean bytes) | A percentage such as `85` |
@@ -111,12 +113,13 @@ spice-launch.sh login ./acme-agent-data
   5 minutes after `login`; running `login` again starts a new one. The CLI stores the credential in
   the macOS keychain, or elsewhere in `DIR/.env` (kept out of git).
 
-Never ask the user to paste a password, token, or key into the conversation. Unattended runs (CI,
-scheduled `verify` or `status`) need a credential that is not a person's: an OAuth client
-(organization **Settings → OAuth Clients**) with apps, deployments, secrets, monitors, and
-reactions read/write scopes, set as `SPICE_CLOUD_CLIENT_ID` and `SPICE_CLOUD_CLIENT_SECRET` in the
-environment or `.env.local`. The helper uses, in order: `SPICE_API_TOKEN` (a personal access token),
-an OAuth client, then the login.
+Never ask the user to paste a password, token, or key into the conversation. The helper never reads
+a Cloud credential: every Management API call goes through `spice cloud api` (Spice CLI v2.5.0+),
+which signs it with the CLI's own sign-in. Unattended runs (CI, scheduled `verify` or `status`) need
+a credential that is not a person's: an OAuth client (organization **Settings → OAuth Clients**) with
+apps, deployments, secrets, monitors, and reactions read/write scopes. Whoever runs that machine signs
+its CLI in once with `spice cloud login api` (it prompts for the client ID and secret), or with a
+personal access token through `spice cloud login token`.
 
 ### 2. Turn the scenario into a brief
 
@@ -125,7 +128,7 @@ Pull these from what the user said, and ask only for what you cannot default:
 | Item | Default when unstated |
 | --- | --- |
 | Sources: type, location, tables or prefixes, rough size, freshness | None — ask for connection details. Never invent hosts, accounts, or table names |
-| Where each credential lives | Ask: their environment/`.env.local`, or an org secret (`preflight` lists which references match one) |
+| Where each credential lives | Ask: an org secret (`preflight` lists which references match one), or one the user sets on the project |
 | Consumers: agents over MCP, apps over SQL/HTTP, chat over the OpenAI API | Agents over MCP plus SQL |
 | Models: provider and role (agent with tools, text-to-SQL, embeddings for search) | One OpenAI chat model with `tools: auto`, keyed by `${ secrets:SCP_OPENAI_API_KEY }` (below) unless the user brings their own key |
 | Profile: `demo`, `poc`, or `production` | "Demo tomorrow" → demo; evaluation or customer trial → poc; "production", "greenfield", "operate", "on-call" → production |
@@ -194,10 +197,12 @@ that matter most:
 spice-launch.sh preflight ./acme-agent-data --project acme/acme-agent-data
 ```
 
-Stop on `blockers`; `management_token_missing` means step 1 has not finished. `secret_references`
-says where each `${ secrets:NAME }` can come from: `available_locally`, `org_secret`, or (for an
-existing project) `project_secret`. A warning names any that has none: get the value from the user,
-or have them create the org secret.
+Stop on `blockers`: `cloud_sign_in_missing` means step 1 has not finished, and `cli_too_old` means
+the CLI predates `spice cloud api` (v2.5.0), which the user upgrades. `secret_references` says where
+each `${ secrets:NAME }` can come from: `org_secret` or (for an existing project) `project_secret`;
+`available_locally` only notes that the name is set on this machine, whose value Launch never reads.
+A warning names any that has none: the user sets it on the project after `create`, or creates the
+org secret.
 
 Run `local` whenever the sources are reachable from this machine. It loads every component, queries
 every dataset and view, and stops the runtime, catching configuration, type, and source problems in
@@ -216,11 +221,15 @@ spice-launch.sh secrets ./acme-agent-data
 - **A project secret** of that name is kept.
 - **An org secret** (organization **Settings → Secrets**) reaches a project only through a link;
   `secrets` creates it through the Management API, including for the platform-managed
-  `SCP_OPENAI_API_KEY`, which is never listed. It wins over a local value of the same name, so a
-  personal key never shadows the organization's; `--set NAME` stores the local value instead.
-- **A local value** (environment, `.env.local`, `.env`) is stored as a project secret. Values never
-  appear in output or on a command line.
-- **Nothing**: `missing`, and `secrets` fails before a deploy is wasted on it.
+  `SCP_OPENAI_API_KEY`, which is never listed. The value never leaves Spice Cloud.
+- **Nothing**: `missing`, and `secrets` fails before a deploy is wasted on it. Each missing row has
+  `set_with`, a command such as `spice cloud secrets set PG_PASS --project acme/acme-agent-data`.
+  Give it to the user to run in their own terminal: it prompts for the value without echoing it
+  (`-` reads it from standard input instead). Never run it with a value, and never read one from
+  `.env` files or the environment for them. Then run `secrets` again.
+
+Launch reads and uploads no secret value. `local` still runs the spicepod with this machine's `.env`
+files, which `spice run` reads itself.
 
 `create --base ORG/BASE` forks a project whose credentials are *project* secrets, which the API
 cannot read back: the fork copies them and its links, then resets the channel to `stable` (forks
@@ -254,16 +263,16 @@ deploys a spicepod from a GitHub repository of the org's GitHub account. Pass `o
 1. `create_project` with `name` and `region`.
 2. `connect_project_repository` with `repository` and the `root_directory` that holds `spicepod.yaml`
    (or `update_project` with `spicepod` for a project without a repository).
-3. `link_project_org_secret` for each org secret the spicepod references. For values on this
-   machine, run `secrets DIR --project ORG/NAME`: `create_project_secret` would put the value in
-   the conversation.
+3. `link_project_org_secret` for each org secret the spicepod references. For any other, run
+   `secrets DIR --project ORG/NAME` and give the user its `set_with` commands:
+   `create_project_secret` would put the value in the conversation.
 4. `create_project_deployment`, then `get_project_deployment` until `succeeded` or `failed`.
 5. `list_project_instances` and `get_project_instance_logs` show why an instance is not ready.
 
 Then continue at step 7 with `verify`, `monitors`, and `handoff`, passing `--project ORG/NAME` to the
 first of them. `verify` checks the spicepod the project deployed, including one read from the
-repository. The MCP client has its own credential (a management token header or OAuth sign-in);
-the helper still uses the `login` credential. The `cloud` skill's `references/management-mcp.md`
+repository. The MCP client has its own OAuth sign-in; the helper still uses the CLI's sign-in from
+`login`. The `cloud` skill's `references/management-mcp.md`
 lists the arguments and error codes.
 
 A project connected to a repository deploys `spicepod.yaml` from its production branch, so the
@@ -307,7 +316,8 @@ Notes:
   (default 0.05/s for 5 minutes). For an app or dashboard where every failure matters, pass
   `--query-failure-rate 0`.
 - Targets: email, a Slack channel ID (Slack must be connected to the org, else `422`), and an HTTPS
-  webhook (`--webhook-token-env VAR` for its bearer token). Without targets, alerts email the
+  webhook. Launch sends no webhook token: if the destination needs one, the user adds it to the
+  monitor's destination in the portal, where it stays write-only. Without targets, alerts email the
   credential's user, or the org owner for a machine credential.
 - Templates are released for managed projects. `template_unavailable` means check project kind,
   configured models/acceleration, and effective CPU limit. Report the gap; repeated POSTs do not
@@ -319,9 +329,10 @@ Notes:
 - Enabled is not healthy: inspect current metrics, readiness, dataset state, and missing-signal
   warnings. Replacement-instance false alarms were addressed upstream; treat a current missing
   signal as a coverage problem, not automatically as a harmless redeploy artifact.
-- For a saved webhook, `fire-drill --webhook-token-env VAR` supplies its write-only token for the
-  temporary alert. Use `--webhook-no-token` only for an unauthenticated destination. The portal's
-  **Send test notification** uses saved credentials but tests delivery, not metric evaluation.
+- A saved webhook's token is write-only, so `fire-drill` cannot copy it to the temporary alert and
+  leaves the webhook out (`webhook_not_drilled`); `--webhook-no-token` includes it, for an
+  unauthenticated destination only. Test an authenticated webhook with the portal's **Send test
+  notification**, which uses the saved token but tests delivery, not metric evaluation.
 - Confirming delivery is the user's job: ask whether the alert arrived. Never search their mailbox,
   chat, or other accounts for it, even when a connected tool could.
 
@@ -416,8 +427,9 @@ rollbacks, channel and version pinning, and capacity.
 | `monitors`: `update_failed` with 403 | Updating a monitor needs org admin | Use an admin's credential with `monitors:write`; retain the same alert ID |
 | `monitors`: disabled / `verification_failed` / `monitoring_incomplete` | Disabled alert, mismatched saved fields, or missing prerequisites | Inspect GET and repair the reported gap; approve re-enabling separately |
 | `fire-drill` never fires | No live deployment, or evaluation lag | Confirm `status` is healthy; retry with `--timeout 600` |
-| `management_token_missing` | No credential the helper can read | Step 1: `login` (sign-in or sign-up with a device code) |
-| `org_not_accessible` | An OAuth client from another org | OAuth clients act only in their own org; use that org's client |
+| `cloud_sign_in_missing` | The Spice CLI is not signed in to Spice Cloud, or its sign-in expired | Step 1: `login` (sign-in or sign-up with a device code) |
+| `cli_too_old` | The CLI has no `spice cloud api` (before v2.5.0) | The user upgrades the CLI ([installation](https://spiceai.org/docs/installation)); never run an installer |
+| `org_not_accessible` | The CLI is signed in with an OAuth client from another org | OAuth clients act only in their own org; sign the CLI in with that org's client |
 
 ## Documentation
 

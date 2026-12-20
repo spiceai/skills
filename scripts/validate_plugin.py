@@ -20,6 +20,15 @@ CATALOGS = [
     ".grok-plugin/marketplace.json", ".agents/plugins/marketplace.json",
     ".github/plugin/marketplace.json",
 ]
+MCP_CONFIGS = [".mcp.json", "mcp.json"]
+# Skills never read a credential from the user's machine to send it anywhere (Claude directory
+# review: MCP_FORWARDS_CREDENTIAL_ENV). Scripts reach Spice Cloud through `spice cloud api`, which
+# signs with the CLI's own sign-in, and examples use placeholders such as YOUR_SPICE_API_TOKEN.
+CREDENTIAL_READS = re.compile(
+    r"\$\{?[A-Z0-9_]*(?:TOKEN|_KEY|SECRET|PASSWORD|_PASS|_PAT)\b"  # a shell expansion of one
+    r"|(?:os\.environ(?:\.get)?\s*[\[(]|getenv\()\s*[\"'][A-Z0-9_]*(?:TOKEN|_KEY|SECRET|PASSWORD|_PAT)\b"
+    r"|\bSPICE_(?:API_TOKEN|CLOUD_PAT|CLOUD_CLIENT_(?:ID|SECRET)|SPICEAI_(?:TOKEN|API_KEY))\b"  # a Cloud credential by name
+)
 
 
 def require(condition, message):
@@ -79,6 +88,19 @@ def validate_source(root=ROOT):
         # A narrow regression check for the installer pattern flagged in review.
         require(not re.search(r"install\.spiceai\.org|DownloadString|(?:curl|wget)[^\n]*\|\s*(?:/bin/)?(?:ba)?sh\b", content),
                 f"{path}: remote installer execution must not return")
+
+    for path in sorted((root / "skills").rglob("*")):
+        if path.is_file() and path.suffix in {".md", ".sh", ".py", ".json", ".yaml", ".yml", ".toml", ""}:
+            found = CREDENTIAL_READS.search(path.read_text(errors="replace"))
+            require(not found, f"{path.relative_to(root)}: reads a credential from the user's machine "
+                               f"({found and found[0]}); use the Spice CLI's sign-in or a YOUR_... placeholder")
+    # The plugin's MCP servers sign in with OAuth. A configured header would carry a credential from
+    # the user's environment, and it turns the OAuth sign-in off.
+    for path in MCP_CONFIGS:
+        if (root / path).is_file():
+            for server_name, server in json.loads((root / path).read_text())["mcpServers"].items():
+                require(not server.get("headers") and "${" not in json.dumps(server),
+                        f"{path}: {server_name} must stay OAuth-only, without headers or ${{VAR}} expansion")
 
     # Symlinks can copy content from outside the reviewed source tree.
     for base in [root / "skills", root / "assets"] + [root / p for p in MANIFESTS + CATALOGS]:

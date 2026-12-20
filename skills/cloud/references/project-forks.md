@@ -7,11 +7,10 @@ Detailed reference for Cloud project forks. The `cloud` skill links here from it
 Create a new project from an existing project's configuration, in the same place or in another region or dedicated cluster. The fork keeps a link to its source: `GET /v1/projects/{projectId}` returns it as `forked_from` (`{"id", "name"}`, or `null` for a project that is not a fork), and `GET /v1/projects/{projectId}/forks` lists a project's forks. In the portal, fork from **Create Project → Fork a project** or the project's **Settings → Forks**.
 
 ```bash
-curl -X POST https://api.spice.ai/v1/projects/123/forks \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name": "analytics-west", "region": "us-west-2"}'
+echo '{"name": "analytics-west", "region": "us-west-2"}' | spice cloud api -X POST /v1/projects/123/forks --input -
 ```
+
+`spice cloud api` (Spice CLI v2.5.0+) signs the request with the CLI's sign-in; see Authentication in `SKILL.md`.
 
 | Field                      | Type   | Required               | Notes                                                                        |
 | -------------------------- | ------ | ---------------------- | ---------------------------------------------------------------------------- |
@@ -35,22 +34,16 @@ The body is optional, and any other field is rejected with `400`.
 
 ```bash
 # 1. Fork project 123 into us-west-2. Note the fork's "id" and read "shared_state".
-curl -X POST https://api.spice.ai/v1/projects/123/forks \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name": "analytics-west", "region": "us-west-2"}'
+echo '{"name": "analytics-west", "region": "us-west-2"}' | spice cloud api -X POST /v1/projects/123/forks --input -
 
 # 2. If shared_state lists anything, update the fork's spicepod first (PUT /v1/projects/456).
 
 # 3. Deploy the fork (id 456 here)
-curl -X POST https://api.spice.ai/v1/projects/456/deployments \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"commit_message": "Initial deployment of the fork"}'
+echo '{"commit_message": "Initial deployment of the fork"}' |
+  spice cloud api -X POST /v1/projects/456/deployments --input -
 
 # 4. Wait for the deployment to succeed
-curl -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  "https://api.spice.ai/v1/projects/456/deployments?limit=1"
+spice cloud api "/v1/projects/456/deployments?limit=1"
 ```
 
 Clients then use the fork's `endpoint` and API keys (`GET /v1/projects/456/api-keys`); the source's keys do not work on the fork. To finish a move, delete the source with `DELETE /v1/projects/123` — only after the user confirms, because deleting tears down the source's runtime.

@@ -11,7 +11,7 @@ project:
 | --- | --- | --- |
 | URL | `https://api.spice.ai/mcp` | `<project endpoint>/v1/mcp` |
 | Does | Manages projects, deployments, secrets, API keys, monitors, and members | Queries the project's data: `sql`, `list_datasets`, `table_schema`, `search` |
-| Credential | Management token in `Authorization: Bearer` | Project API key in `X-API-Key` |
+| Credential | Spice Cloud sign-in (browser OAuth), or a management token in `Authorization: Bearer` | Project API key in `X-API-Key` |
 | Skill | `cloud` | `sql`, `search`, `chat` |
 
 Never send a project API key to `api.spice.ai`, and never give a management token to a client of the
@@ -31,23 +31,18 @@ The server uses Streamable HTTP. Sign in in one of two ways:
   client registration), so no client ID is needed. In the browser, choose a default org and approve. The
   client then appears under **Account → User OAuth**, where it can be revoked. A registered client gets
   `*`, so consent shows one scope.
-- **A management token in a header** (CI, scripts, headless agents): a personal access token from
-  [spice.ai/account/tokens](https://spice.ai/account/tokens), or an OAuth client-credentials access token
-  (see Authentication in `SKILL.md`). Keep the token in an environment variable and reference it from
-  the client configuration, so it never appears in a prompt or a committed file. For Claude Code
-  (`.mcp.json`, which expands `${VAR}`):
+- **A management token in a header** (headless clients outside this plugin): a personal access token
+  from [spice.ai/account/tokens](https://spice.ai/account/tokens), or an OAuth client-credentials access
+  token (see Authentication in `SKILL.md`), which the user configures in the client themselves, at user
+  scope so it stays out of the repository. For Claude Code:
 
-  ```json
-  {
-    "mcpServers": {
-      "spice-cloud": {
-        "type": "http",
-        "url": "https://api.spice.ai/mcp",
-        "headers": { "Authorization": "Bearer ${SPICE_API_TOKEN}" }
-      }
-    }
-  }
+  ```bash
+  claude mcp add --scope user --transport http spice-cloud-headless https://api.spice.ai/mcp \
+    --header "Authorization: Bearer YOUR_SPICE_API_TOKEN"
   ```
+
+  A configured `Authorization` header turns off the OAuth sign-in for that server, so never add one to
+  the plugin's `spice-cloud`, and never read a token from the user's environment to fill one in.
 
 A request without a valid token returns `401` with a `WWW-Authenticate` header that names
 `/.well-known/oauth-protected-resource`.
@@ -107,8 +102,10 @@ Spice Cloud GitHub App installation. Arguments below are examples; pass `org` on
    and connecting again replaces the repository, directory, and branch.
 4. For each `${ secrets:NAME }` in the spicepod: `link_project_org_secret` `{"projectId": 123,
    "secretName": "NAME"}` for an organization secret, or `create_project_secret` `{"projectId": 123,
-   "name": "NAME", "value": "..."}`. A value sent through a tool call passes through the conversation,
-   so prefer an organization secret, and never put a secret value in the repository.
+   "name": "NAME", "value": "..."}` only with a value the user typed into the conversation for that
+   purpose. A value sent through a tool call passes through the conversation, so prefer an organization
+   secret, or have the user run `spice cloud secrets set NAME --project ORG/NAME` (it prompts without
+   echoing). Never read a value from their files or environment, or put one in the repository.
 5. `create_project_deployment` `{"org": "acme", "projectId": 123}` reads `spicepod.yaml` from the head
    of the production branch when it is created; the result records `branch` and `commit_sha`.
 6. `get_project_deployment` `{"projectId": 123, "deploymentId": 456}` until `status` is `succeeded` or

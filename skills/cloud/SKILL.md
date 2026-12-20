@@ -24,12 +24,17 @@ Written against the Spice.ai Cloud Management API checked on October 6, 2026, fo
 | `image_tag` on a non-Enterprise plan | Rejected (`403 image_tag_requires_enterprise`) | `update_channel` and `version` |
 | `-models` image tags (e.g. `1.5.0-models`) | Removed in v2.0.0 | Omit `image_tag` (Enterprise: a tag from `/v1/container-images`) |
 | Spicepod `version: v1beta1` | Removed in v2.0.0 | `version: v2` (`v1` still loads, auto-migrated) |
+| A token read from the environment and sent by `curl` or a script | Replaced in the plugin | The CLI's sign-in: `spice cloud api` (Spice CLI v2.5.0+) |
+
+Check the CLI with `spice version`: `spice cloud api` and the hidden-prompt `spice cloud secrets set NAME` need **CLI v2.5.0+**; with an older CLI, use the typed `spice cloud` commands and the MCP server.
 
 ## CLI and API interfaces
 
-Use `spice cloud` when the user wants the installed CLI, the Management API below for HTTP
-automation, and the [management MCP server](#management-mcp-server) when an agent works through MCP tool calls. Inspect `spice cloud --help` and subcommand help before selecting commands: CLI releases
-and the continuously updated Cloud API do not necessarily expose the same operations.
+Prefer the plugin's [management MCP server](#management-mcp-server) (OAuth) when its tools are connected, then the typed
+`spice cloud` commands, then `spice cloud api METHOD PATH` (v2.5.0+) for any other route below. Inspect `spice cloud --help`
+before selecting commands: CLI releases and the continuously updated Cloud API do not expose the same operations.
+The MCP server and the CLI hold the credential. Never read a token from the user's environment, `.env` files, or keychain
+to send it yourself.
 
 Keep project, deployment, region, monitor, secret, API-key, and member identifiers consistent across
 both interfaces. Use the active organization only after checking it matches the user's target.
@@ -39,26 +44,24 @@ See the [Cloud CLI reference](https://spiceai.org/docs/cli/reference/cloud) and 
 
 ## Authentication
 
-All endpoints except `GET /v1/health` take a Bearer token: a **personal access token** (create at [spice.ai/account/tokens](https://spice.ai/account/tokens), choosing the organization and scopes) or an **OAuth 2.0 client-credentials** access token (create the client under organization **Settings → OAuth Clients**).
+All endpoints except `GET /v1/health` take a Bearer token: a **personal access token** (create at [spice.ai/account/tokens](https://spice.ai/account/tokens), choosing the organization and scopes) or an **OAuth 2.0 client-credentials** access token (create the client under organization **Settings → OAuth Clients**). The user signs the CLI in once, and `spice cloud api` signs each request with it and prints the response body (exit 0 on 2xx; `-i` adds the status line):
 
 ```bash
-# OAuth client credentials → access token (response: access_token, token_type, expires_in: 3600)
-curl -X POST https://spice.ai/api/oauth/token \
-  -H "Content-Type: application/json" \
-  -d '{"client_id": "<client-id>", "client_secret": "<client-secret>", "grant_type": "client_credentials"}'
-
-curl -H "Authorization: Bearer $SPICE_API_TOKEN" https://api.spice.ai/v1/projects
+spice cloud login                 # browser; `login token` takes a PAT, `login api` an OAuth client (automation)
+spice cloud api /v1/projects      # GET; -X METHOD and --input FILE|- (JSON) for the rest
 ```
+
+A client without the CLI sends the header itself, e.g. `curl -H "Authorization: Bearer YOUR_SPICE_API_TOKEN" https://api.spice.ai/v1/projects`, with the user's token in place of the placeholder.
 
 Required scopes are listed per endpoint below. A write scope includes its read scope, and `*` grants all. Project API keys authenticate the runtime data plane, not the Management API.
 
 ### Organization Context
 
-A request acts on the organization the credential was minted against. Send `X-Org-Name: <org-handle>` to act on another: personal access tokens can name any organization the user belongs to, while OAuth clients are pinned to their own (`403 org_assertion_mismatch`). `GET /v1/orgs` (Aug 2026, scope `apps:read`) lists the caller's organizations with its role in each.
+A request acts on the organization the credential was minted against. Pass `--org <org-handle>` (it sends `X-Org-Name`) to act on another: personal access tokens can name any organization the user belongs to, while OAuth clients are pinned to their own (`403 org_assertion_mismatch`). `GET /v1/orgs` (Aug 2026, scope `apps:read`) lists the caller's organizations with its role in each.
 
 ## Management MCP server
 
-The management MCP server at `https://api.spice.ai/mcp` (Streamable HTTP) exposes the Management API as tools such as `create_project`, `connect_project_repository`, `create_project_deployment`, `get_project_deployment`, `list_project_instances`, and `get_project_instance_logs`. The `spiceai` plugin includes it as `spice-cloud`. Sign in once from the client's MCP menu (browser OAuth, no client ID needed), or send a management token with the API's scopes in `Authorization: Bearer`. Pass each tool's `org` (a handle from `list_orgs`); without it a call uses the token's organization. Read `tools/list` for the current tools and arguments.
+The management MCP server at `https://api.spice.ai/mcp` (Streamable HTTP) exposes the Management API as tools such as `create_project`, `connect_project_repository`, `create_project_deployment`, `get_project_deployment`, `list_project_instances`, and `get_project_instance_logs`. The `spiceai` plugin includes it as `spice-cloud`, OAuth only: sign in once from the client's MCP menu (browser OAuth, no client ID needed). Pass each tool's `org` (a handle from `list_orgs`); without it a call uses the token's organization. Read `tools/list` for the current tools and arguments.
 
 It is not a project's runtime MCP endpoint (`<project endpoint>/v1/mcp` with the project API key), which queries data. Never send a project API key to `api.spice.ai`, or a management token to a project endpoint.
 
@@ -78,8 +81,7 @@ No authentication required.
 List deployment regions. Pass the `region` value (`us-east-1` or `us-west-2`) when creating projects.
 
 ```bash
-curl -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  https://api.spice.ai/v1/regions
+spice cloud api /v1/regions
 ```
 
 **Scope:** `apps:read`
@@ -106,15 +108,9 @@ Manage Spice.ai Cloud projects.
 ### Create Project
 
 ```bash
-curl -X POST https://api.spice.ai/v1/projects \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "my-project",
-    "region": "us-west-2",
-    "description": "Production analytics project",
-    "visibility": "private"
-  }'
+spice cloud api -X POST /v1/projects --input - <<'EOF'
+{"name": "my-project", "region": "us-west-2", "description": "Production analytics project", "visibility": "private"}
+EOF
 ```
 
 | Field            | Type   | Required | Notes                                                                      |
@@ -134,14 +130,8 @@ curl -X POST https://api.spice.ai/v1/projects \
 ### Update Project
 
 ```bash
-curl -X PUT https://api.spice.ai/v1/projects/{projectId} \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "description": "Updated description",
-    "update_channel": "stable",
-    "version": "2.x"
-  }'
+echo '{"description": "Updated description", "update_channel": "stable", "version": "2.x"}' |
+  spice cloud api -X PUT /v1/projects/{projectId} --input -
 ```
 
 Updatable fields: `description`, `visibility`, `production_branch`, `tags`, `spicepod` (YAML string or JSON object), `update_channel` (`stable` | `preview` | `nightly`), `version` (runtime semver range, e.g. `2.x`), `image_tag`, `replicas`, `resources`, `executor`, `region`, `cluster_name`, `storage_size_gb` (**deprecated:** `storage_claim_size_gb`).
@@ -153,8 +143,7 @@ Updatable fields: `description`, `visibility`, `production_branch`, `tags`, `spi
 ### Delete Project
 
 ```bash
-curl -X DELETE https://api.spice.ai/v1/projects/{projectId} \
-  -H "Authorization: Bearer $SPICE_API_TOKEN"
+spice cloud api -X DELETE /v1/projects/{projectId}
 ```
 
 Deletes the project and tears down its runtime resources. Returns `204`.
@@ -164,10 +153,7 @@ Deletes the project and tears down its runtime resources. Returns `204`.
 Create a project from another's config via `POST /v1/projects/{projectId}/forks` (`apps:write`); list with `GET .../forks`. Optional body fields: `name`, `region`, `cluster_name`, `scheduler_state_location` (required for a distributed source). The fork is **not deployed**; check `shared_state` before `POST /v1/projects/{forkId}/deployments`. Project responses include `forked_from`. Portal: **Create Project → Fork a project** or **Settings → Forks**.
 
 ```bash
-curl -X POST https://api.spice.ai/v1/projects/123/forks \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name": "analytics-west", "region": "us-west-2"}'
+echo '{"name": "analytics-west", "region": "us-west-2"}' | spice cloud api -X POST /v1/projects/123/forks --input -
 ```
 
 Details (what is copied, GitHub-connected sources, status codes): [references/project-forks.md](references/project-forks.md).
@@ -185,8 +171,7 @@ Deploy the project's current spicepod.
 ### List Deployments
 
 ```bash
-curl -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  "https://api.spice.ai/v1/projects/{projectId}/deployments?limit=10&status=succeeded"
+spice cloud api "/v1/projects/{projectId}/deployments?limit=10&status=succeeded"
 ```
 
 | Parameter | Default | Description                                                       |
@@ -199,14 +184,8 @@ curl -H "Authorization: Bearer $SPICE_API_TOKEN" \
 ### Create Deployment
 
 ```bash
-curl -X POST https://api.spice.ai/v1/projects/{projectId}/deployments \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "branch": "main",
-    "commit_sha": "abc123",
-    "commit_message": "Add sales dataset"
-  }'
+echo '{"branch": "main", "commit_sha": "abc123", "commit_message": "Add sales dataset"}' |
+  spice cloud api -X POST /v1/projects/{projectId}/deployments --input -
 ```
 
 | Field            | Type    | Required | Notes                                                    |
@@ -223,7 +202,7 @@ Returns `202` with the `queued` deployment; poll `GET .../deployments/{deploymen
 
 ## Monitors and data reactions
 
-Monitors evaluate runtime metrics or dataset status; data reactions fire on matching Drasi queries. List both when asked for project alerts. Use the Management API Bearer token and a project ID from `GET /v1/projects`, not a project API key.
+Monitors evaluate runtime metrics or dataset status; data reactions fire on matching Drasi queries. List both when asked for project alerts. Use the MCP tools or `spice cloud api` with a project ID from `GET /v1/projects`, never a project API key.
 
 For template selection, condition units, multi-destination notifications, pause/resume behavior, event history, test notifications, or troubleshooting, read `references/monitoring.md` before acting.
 Project monitor templates are released for managed projects; availability depends on project capabilities, not early access. LLM failures need models, refresh errors need acceleration, and CPU needs a finite CPU limit. New p95 monitors remain unavailable; use p99.
@@ -236,19 +215,16 @@ Project monitor templates are released for managed projects; availability depend
 On either base path, `GET` lists, `POST` creates, and `GET`, `PATCH`, or `DELETE /{alertId}` operates
 on one UUID. **Update existing alerts in place with PATCH**, preserving their IDs and history.
 Lists return `{"monitors":[...]}` or `{"reactions":[...]}`. A project outside the credential's org
-returns `404`. The cloud helper script has no commands for these routes; use HTTP directly.
+returns `404`. The cloud helper script has no commands for these routes; use `spice cloud api`.
 
 ```bash
 PROJECT_ID=123
-curl -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  "https://api.spice.ai/v1/projects/$PROJECT_ID/monitors"
+spice cloud api "/v1/projects/$PROJECT_ID/monitors"
 ALERT_ID="<uuid-from-list>"
 # A spec supplied to PATCH replaces the spec; send the complete desired condition.
-curl -X PATCH "https://api.spice.ai/v1/projects/$PROJECT_ID/monitors/$ALERT_ID" \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" -H "Content-Type: application/json" \
-  -d '{"spec":{"op":"GT","threshold":0.05,"window":"5m","sustainSecs":300,"severity":"critical"}}'
-curl -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  "https://api.spice.ai/v1/projects/$PROJECT_ID/monitors/$ALERT_ID"
+echo '{"spec":{"op":"GT","threshold":0.05,"window":"5m","sustainSecs":300,"severity":"critical"}}' |
+  spice cloud api -X PATCH "/v1/projects/$PROJECT_ID/monitors/$ALERT_ID" --input -
+spice cloud api "/v1/projects/$PROJECT_ID/monitors/$ALERT_ID"
 ```
 
 PATCH accepts `name`, nullable `description`, `status` (`active`/`disabled`), `templateId`, complete `spec`, `targets` (or legacy singular `target`), and `recipientUserIds`. Omitted fields are preserved. A different template requires its spec and approval to change the signal.
@@ -263,7 +239,7 @@ Reaction templates are `task_history_error`, `task_history_timeout`, `task_histo
 `targets` supports one email, one Slack, and one HTTPS destination together (three maximum).
 On PATCH it replaces the destination set; omit it to preserve destinations. A singular `target`
 replaces the set with that one destination. HTTP tokens are write-only; read the reference before
-changing a webhook. Without explicit recipients, manual API creation emails the credential's user
+changing a webhook; never send one read from the user's environment, which they add in the portal instead. Without explicit recipients, manual API creation emails the credential's user
 (org owner for machine credentials). Creation provisions a live alert and may notify recipients.
 Keep `includeDetails` off for sensitive data. Names are unique across both kinds (`409`); the shared
 limit is 20 non-deleted alerts, including disabled ones.
@@ -273,7 +249,7 @@ On PATCH `502`, saved configuration may have changed while backend update failed
 
 ### Cluster monitors
 
-Cluster monitors (`cluster_cpu`, `cluster_memory`, `cluster_availability`) are managed per cluster at `/v1/clusters/{clusterId}/monitors`, where `{clusterId}` is the `cluster_name` from `GET /v1/clusters` (e.g. `my-cluster`). `GET` lists (`{"monitors":[...]}`) and `GET /{alertId}` gets one with `monitors:read` plus org membership; `POST` creates (`201`), `PATCH /{alertId}` updates the rule, destination, or `status` (`active`/`disabled`), and `DELETE /{alertId}` deletes (`200 {"ok":true}`) with `monitors:write` plus org admin. `{alertId}` is a UUID. Creation needs `name`, `templateId`, and `spec` with `op` and numeric `threshold` (same `window`/`sustainSecs`/`severity` defaults as project monitors); names are unique per cluster (`409`). The portal serves equivalent session-authenticated routes under `/api/orgs/{orgName}/clusters/{clusterId}/alerts`, not scriptable with `$SPICE_API_TOKEN`.
+Cluster monitors (`cluster_cpu`, `cluster_memory`, `cluster_availability`) are managed per cluster at `/v1/clusters/{clusterId}/monitors`, where `{clusterId}` is the `cluster_name` from `GET /v1/clusters` (e.g. `my-cluster`). `GET` lists (`{"monitors":[...]}`) and `GET /{alertId}` gets one with `monitors:read` plus org membership; `POST` creates (`201`), `PATCH /{alertId}` updates the rule, destination, or `status` (`active`/`disabled`), and `DELETE /{alertId}` deletes (`200 {"ok":true}`) with `monitors:write` plus org admin. `{alertId}` is a UUID. Creation needs `name`, `templateId`, and `spec` with `op` and numeric `threshold` (same `window`/`sustainSecs`/`severity` defaults as project monitors); names are unique per cluster (`409`). The portal serves equivalent session-authenticated routes under `/api/orgs/{orgName}/clusters/{clusterId}/alerts`, not scriptable with a Management API credential.
 
 ## Secrets
 
@@ -288,20 +264,18 @@ Manage project secrets (encrypted at rest). Values are always masked in API resp
 
 ### Create or Update Secret
 
+The user sets a value; never put one in a command, file, or prompt yourself. Give them this to run in their own terminal (it prompts without echoing; `-` reads standard input):
+
 ```bash
-curl -X POST https://api.spice.ai/v1/projects/{projectId}/secrets \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name": "OPENAI_API_KEY", "value": "sk-..."}'
+spice cloud secrets set OPENAI_API_KEY --project ORG/PROJECT
 ```
 
-Upsert operation — creates if new, updates if exists. Name must start with a letter or underscore; letters, numbers, and underscores only. Reference it in the spicepod as `${ secrets:OPENAI_API_KEY }`.
+Upsert operation (`POST /v1/projects/{projectId}/secrets` with `name` and `value`) — creates if new, updates if exists. Name must start with a letter or underscore; letters, numbers, and underscores only. Reference it in the spicepod as `${ secrets:OPENAI_API_KEY }`.
 
 ### Delete Secret
 
 ```bash
-curl -X DELETE https://api.spice.ai/v1/projects/{projectId}/secrets/OPENAI_API_KEY \
-  -H "Authorization: Bearer $SPICE_API_TOKEN"
+spice cloud api -X DELETE /v1/projects/{projectId}/secrets/OPENAI_API_KEY
 ```
 
 ## API Keys
@@ -316,15 +290,8 @@ Each project has two API keys (primary and secondary) for zero-downtime rotation
 ### Regenerate API Key
 
 ```bash
-# Regenerate primary key (default)
-curl -X POST https://api.spice.ai/v1/projects/{projectId}/api-keys \
-  -H "Authorization: Bearer $SPICE_API_TOKEN"
-
-# Regenerate secondary key ("key_number": 0 regenerates both)
-curl -X POST https://api.spice.ai/v1/projects/{projectId}/api-keys \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"key_number": 2}'
+spice cloud api-keys --project ORG/PROJECT --regenerate 2   # 1 = primary; API: {"key_number": 0} regenerates both
+echo '{"key_number": 2}' | spice cloud api -X POST /v1/projects/{projectId}/api-keys --input -
 ```
 
 `key_number`: `0` (both), `1` (primary, default), `2` (secondary). Responses return `api_key` (primary) and `api_key_2` (secondary).
@@ -371,10 +338,7 @@ Manage organization members. Roles: `owner`, `admin`, `member`, `viewer` (read-o
 ### Add Member
 
 ```bash
-curl -X POST https://api.spice.ai/v1/members \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"username": "jdoe", "roles": ["member"]}'
+echo '{"username": "jdoe", "roles": ["member"]}' | spice cloud api -X POST /v1/members --input -
 ```
 
 `roles` defaults to `["member"]`. The user needs an existing Spice.ai account (`404` if not found); returns `409` if already a member. Change roles with `PATCH` and a body of `{"roles": ["admin"]}`.
@@ -382,8 +346,7 @@ curl -X POST https://api.spice.ai/v1/members \
 ### Remove Member
 
 ```bash
-curl -X DELETE https://api.spice.ai/v1/members/{memberId} \
-  -H "Authorization: Bearer $SPICE_API_TOKEN"
+spice cloud api -X DELETE /v1/members/{memberId}
 ```
 
 ## Container Images
@@ -391,9 +354,7 @@ curl -X DELETE https://api.spice.ai/v1/members/{memberId} \
 List runtime image tags (the source of the Terraform `spiceai_container_images` data source). Only needed when pinning `image_tag`, which requires the Enterprise plan.
 
 ```bash
-# Stable channel (default); use channel=enterprise for enterprise images
-curl -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  "https://api.spice.ai/v1/container-images?channel=stable"
+spice cloud api "/v1/container-images?channel=stable"   # channel=enterprise for enterprise images
 ```
 
 **Scope:** `apps:read`
@@ -405,39 +366,17 @@ curl -H "Authorization: Bearer $SPICE_API_TOKEN" \
 ### Create and Deploy a Project
 
 ```bash
-# 1. List regions
-curl -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  https://api.spice.ai/v1/regions
-
-# 2. Create project
-curl -X POST https://api.spice.ai/v1/projects \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name": "analytics-project", "region": "us-west-2"}'
-
-# 3. Add secrets (use the project ID from step 2)
-curl -X POST https://api.spice.ai/v1/projects/123/secrets \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name": "PG_PASS", "value": "secret123"}'
-
-# 4. Set the spicepod (YAML string or JSON object)
-curl -X PUT https://api.spice.ai/v1/projects/123 \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"spicepod": {"version": "v2", "kind": "Spicepod", "name": "analytics-project",
-       "datasets": [{"from": "postgres:public.orders", "name": "orders",
-         "params": {"pg_host": "db.example.com", "pg_user": "analytics", "pg_pass": "${ secrets:PG_PASS }"}}]}}'
-
-# 5. Deploy
-curl -X POST https://api.spice.ai/v1/projects/123/deployments \
-  -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"branch": "main", "commit_message": "Initial deployment"}'
-
-# 6. Check deployment status (or GET .../deployments/{deploymentId})
-curl -H "Authorization: Bearer $SPICE_API_TOKEN" \
-  "https://api.spice.ai/v1/projects/123/deployments?limit=1"
+spice cloud api /v1/regions                                            # 1. regions
+echo '{"name": "analytics-project", "region": "us-west-2"}' |
+  spice cloud api -X POST /v1/projects --input -                       # 2. create; note the id (123)
+spice cloud secrets set PG_PASS --project acme/analytics-project       # 3. the user runs this and types the value
+spice cloud api -X PUT /v1/projects/123 --input - <<'EOF'
+{"spicepod": {"version": "v2", "kind": "Spicepod", "name": "analytics-project",
+  "datasets": [{"from": "postgres:public.orders", "name": "orders",
+    "params": {"pg_host": "db.example.com", "pg_user": "analytics", "pg_pass": "${ secrets:PG_PASS }"}}]}}
+EOF
+spice cloud deploy --project acme/analytics-project --wait             # 5. deploy and wait for the outcome
+spice cloud api "/v1/projects/123/deployments?limit=1"                 # 6. or GET .../deployments/{deploymentId}
 ```
 
 ### Copy or Move a Project to Another Region
@@ -450,16 +389,16 @@ Read the current keys (`GET /v1/projects/123/api-keys`), regenerate the secondar
 
 ## Using the Helper Script
 
-A helper script is bundled at `scripts/spice-cloud.sh` (relative to this skill directory) for common operations. It calls the canonical `/v1/projects` routes; the older `*-app` command names still work as aliases.
+A helper script is bundled at `scripts/spice-cloud.sh` (relative to this skill directory) for common operations. It calls the canonical `/v1/projects` routes through `spice cloud api` (CLI v2.5.0+) with the CLI's sign-in, never a token of its own; the older `*-app` command names still work as aliases. Set `SPICE_CLOUD_ORG` to act on another org.
 
 ```bash
-export SPICE_API_TOKEN="your-token"
+spice cloud login                       # once; the user approves in the browser
 bash scripts/spice-cloud.sh list-projects
 bash scripts/spice-cloud.sh create-project my-project us-west-2
 bash scripts/spice-cloud.sh fork-project 123 analytics-west us-west-2   # name/region optional
 bash scripts/spice-cloud.sh list-forks 123
 bash scripts/spice-cloud.sh deploy 123
-bash scripts/spice-cloud.sh add-secret 123 DB_PASSWORD secret123
+bash scripts/spice-cloud.sh add-secret 123 DB_PASSWORD   # the user runs it and types the value (stdin)
 bash scripts/spice-cloud.sh list-deployments 123
 bash scripts/spice-cloud.sh get-api-keys 123
 ```
@@ -472,9 +411,10 @@ When presenting management API results: show project IDs/names in a table; for a
 
 | Issue                               | Solution                                                                                    |
 | ----------------------------------- | ------------------------------------------------------------------------------------------- |
-| `401 Unauthorized`                  | Check `$SPICE_API_TOKEN` is a valid PAT, or an OAuth access token within its `expires_in`   |
+| `401` / `token_expired`             | The CLI's sign-in expired or was revoked: the user runs `spice cloud login` again (`whoami` shows it) |
+| `spice cloud api` not found         | The CLI predates v2.5.0: use typed `spice cloud` commands or the MCP tools; upgrading is the user's call |
 | `403` `insufficient_scope`          | Reissue the token or OAuth client with the scope from the endpoint tables above             |
-| `403` `forbidden` / `org_forbidden` | Role too low (viewers are read-only) / `X-Org-Name` names an org the caller can't reach    |
+| `403` `forbidden` / `org_forbidden` | Role too low (viewers are read-only) / `--org` names an org the caller can't reach          |
 | `403 image_tag_requires_enterprise` | Omit `image_tag`; select the runtime with `update_channel` and `version` instead            |
 | `404 Project not found`             | Verify `projectId` with `GET /v1/projects` in the right organization                        |
 | `409 Conflict` on create project    | Project name already exists (names compare case-insensitively)                              |

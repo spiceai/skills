@@ -109,7 +109,7 @@ refusals as coverage gaps rather than assuming release documentation guarantees 
 | --- | --- | --- |
 | `--email a@b.com` (repeatable) | `{"type": "email", "emails": [...]}` | Up to 20 addresses |
 | `--slack C0123ABCD` | `{"type": "slack", "channelId": "C0123ABCD"}` | A channel ID, not a name; Slack must be connected to the org (else `422`) |
-| `--webhook https://... [--webhook-token-env VAR]` | `{"type": "http", "url": ..., "token": ...}` | A public HTTPS URL; the token is write-only (never returned) |
+| `--webhook https://...` | `{"type": "http", "url": ...}` | A public HTTPS URL. Launch sends no token: the user adds one to the destination in the portal, where it is write-only (never returned) |
 | none | default | Emails the credential's user; a machine (OAuth client) credential has no user, so the org owner is emailed |
 
 A monitor holds at most one target of each type (three in total). Passing targets on a re-run
@@ -119,8 +119,8 @@ Explicit `--email` clears member-recipient IDs; readback checks both email and m
 Without flags on a re-run, existing destinations are preserved (new alerts use the default email).
 The API's `targets` array replaces the full set; singular `target` replaces it with one sink.
 Readback redacts HTTP tokens. Updating the same webhook URL without a token preserves the saved
-token; changing the URL requires supplying its intended credentials. Supply the token again when
-creating a separate temporary drill monitor. Never print it or pass its value as a CLI argument.
+token, so re-running `monitors` keeps a token the user added; changing the URL drops it, and the user
+adds it again in the portal. Launch never reads, prints, or sends a webhook token.
 
 ## Fire drill
 
@@ -128,9 +128,10 @@ creating a separate temporary drill monitor. Never print it or pass its value as
 completes the path to inbox, Slack, or webhook:
 
 1. It creates `launch: fire drill` (`query_failures > 0`, 1-minute window, no sustain, severity
-   `warn`), sending to the saved targets of an enabled `launch:` monitor (query failures first). For HTTP,
-   pass `--webhook-token-env VAR`, or `--webhook-no-token` if the destination is unauthenticated.
-   It stops before creating anything if webhook credentials are unconfirmed.
+   `warn`), sending to the saved targets of an enabled `launch:` monitor (query failures first). A
+   saved webhook's token is write-only and cannot be copied, so the webhook is left out
+   (`webhook_not_drilled`) unless `--webhook-no-token` says the destination takes none; with no other
+   target, the drill emails the default recipient.
    If `query_failures` is unavailable, it uses `memory_working_set > 1%`, without failing queries.
 2. For `query_failures`, it sends one failing query (`SELECT * FROM spice_launch_fire_drill_missing_table`) every
    ~25 s: about 0.04/s, under the regular query-failure monitor's default 0.05/s, so only the drill
@@ -152,7 +153,7 @@ for it, even when a connected tool could.
 The portal's **Send test notification** checks saved delivery credentials without deliberately
 failing SQL, updating `last_fired_at`, or recording a real firing event. It does not verify signal
 evaluation. The Monitors page also provides episode history, previews, and manual Auto setup.
-Those portal routes require the signed-in session, not the helper's Management Bearer token.
+Those portal routes require the signed-in portal session, not the CLI's Management API sign-in.
 The SQL drill does not verify every other template; inspect actual signal
 coverage and document any untested path before the production handoff.
 

@@ -116,18 +116,17 @@ thing you'll handle here.
   runtime's precedence, and `ignored_values` names any real value that loses to a placeholder.
 - **Names**: `${ secrets:NAME }` accepts `SPICE_NAME` or `NAME`. A recipe that reads `SPICE_OPENAI_API_KEY`
   therefore ignores an exported `OPENAI_API_KEY`. `inspect` flags that case as `similar_in_shell`.
-- **Getting a value in without seeing it**: when the value is already in the shell or a CLI, write it
-  to `.env.local` without echoing it:
+- **Getting a value in**: the user puts it there; don't read a key from their shell, another CLI, or a
+  file to copy it yourself. Tell them which line to add to `.env.local` in the run directory, with a
+  placeholder for the value, and ask them to tell you when it's done:
 
   ```bash
-  printf 'SPICE_OPENAI_API_KEY=%s\n' "$OPENAI_API_KEY" >> .env.local
-  printf 'GITHUB_TOKEN=%s\n' "$(gh auth token)" >> .env.local
+  SPICE_OPENAI_API_KEY=YOUR_OPENAI_API_KEY
   ```
 
-  If `.env.local` already defines the key, replace that line instead of appending: from v2.2.0 the first
-  occurrence wins, so a duplicate is ignored. When the value isn't available, ask the user to add the line
-  to `.env.local` in their editor or terminal and tell you when it's done. Either way, re-run `inspect`
-  and confirm the status is `set`.
+  If `.env.local` already defines the key, they replace that line instead of adding one: from v2.2.0 the
+  first occurrence wins, so a duplicate is ignored. A key they already export under an accepted name
+  (`similar_in_shell` names a near miss) needs no file. Re-run `inspect` and confirm the status is `set`.
 - **Demo credentials** for Docker services started by the recipe (`MYSQL_PASS=spice` in `.env.example`)
   aren't secrets. Copy `.env.example` to `.env` when the README says to. `inspect` marks these
   `demo_value_in_env_example`.

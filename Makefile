@@ -1,4 +1,4 @@
-.PHONY: eval eval-skill eval-no-grade grade package check check-versions check-links test-distribution release-preview release-assets clean help
+.PHONY: eval eval-skill eval-no-grade grade package check check-versions check-links test-distribution test-scripts release-preview release-assets clean help
 
 SKILL ?=
 
@@ -34,6 +34,9 @@ check: check-versions ## Validate names, catalogs, resources, and private-skill 
 test-distribution: ## Test release safeguards without API keys or network calls
 	python3 -m unittest discover -s tests -p 'test_distribution.py' -v
 	python3 -m unittest discover -s tests -p 'test_spice_docs.py' -v
+
+test-scripts: ## Test the bundled skill scripts against stubs (no Spice Cloud, credentials, or network)
+	python3 -m unittest discover -s tests -p 'test_launch_*.py' -v
 
 release-preview: ## Build a local marketplace handoff (not suitable for submission)
 	python3 scripts/prepare_release.py --preview --output-dir dist/preview

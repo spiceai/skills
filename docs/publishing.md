@@ -8,7 +8,7 @@ committed or included in an archive. Git history and old releases are not rewrit
 
 1. Update every manifest/catalog version and each skill's runtime compatibility section.
    The plugin version follows the supported Spice runtime release, currently `2.4.5`.
-2. Run `make check test-distribution release-preview`. The preview is in `dist/preview/`;
+2. Run `make check test-distribution test-scripts release-preview`. The preview is in `dist/preview/`;
    its catalog entries contain placeholder SHAs because local changes may not exist at the
    recorded base commit. Pull requests and `trunk` pushes run these same checks
    and retain the preview as an Actions artifact.
