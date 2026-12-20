@@ -22,6 +22,10 @@ project, and [cloud](skills/cloud/) and [terraform](skills/terraform/) manage Sp
 itself by following the [installation docs](https://spiceai.org/docs/installation); the skills check
 `spice version` and never install or upgrade it.
 
+Not sure Spice fits? Describe the problem, for example "our agents slow down production Postgres and need
+Snowflake data too, can Spice help?". The [use-case](skills/use-case/) skill says whether it is a strong fit, a
+partial fit, or not a fit, with the gaps, the edition it needs, and a recipe that would prove it.
+
 ## Installation
 
 | Agent | Install |
@@ -190,12 +194,13 @@ catalog PRs remain separate publishing steps. See the [publishing runbook](https
 
 Skills versions match the Spice.ai OSS runtime they target (e.g. `2.3.2` with runtime `v2.3.2`). Pin to GitHub release tag `v2.3.2` when you need a fixed surface, or use `trunk` for latest.
 
-The skills are version-aware. Each one names the release line it is written for, tells the agent to check your runtime version (`spice version`) before it recommends configuration, marks features added after v2.0.0 with the release that shipped them (for example `(v2.2.0+)`), and lists removed or deprecated configuration with its replacement. On an older runtime, the agent can then avoid newer settings and use the docs for your release (`https://spiceai.org/docs/v2.2/...`).
+The skills are version-aware. Each one names the release line it is written for, tells the agent to check your runtime version (`spice version`) before it recommends configuration, marks features added after v2.0.0 with the release that shipped them (for example `(v2.2.0+)`), and lists removed or deprecated configuration with its replacement. On an older runtime, the agent can then avoid newer settings and use the docs for your release (`https://spiceai.org/docs/v2.2/...`). Each skill ends with links to the docs, cookbook recipes, use cases, and guides for its topic.
 
 ## Available Skills
 
 | Skill | Description |
 | --- | --- |
+| [use-case](skills/use-case/) | Describe a problem and find out whether Spice solves it: a strong, partial, or not-a-fit verdict with the gaps, the edition needed, a proof to run, and docs for your version |
 | [setup](skills/setup/) | **Start here.** Take a directory to a running runtime that answers SQL with rows, using an existing installation; CLI, ports, and `/v1/sql` reference |
 | [launch](skills/launch/) | Sign in (or up) to Spice.ai Cloud with a device code, then take a scenario to a Cloud project that is deployed, verified (rows, model answers, MCP), monitored with alerts and a fire drill, and handed off with a runbook; for demos, POCs, and greenfield production |
 | [cookbook](skills/cookbook/) | Find, set up, and run recipes from the Spice.ai cookbook, including from a pull request |
@@ -229,6 +234,7 @@ related commands; configuration topics are not invented CLI subcommands.
 | `sdk` | Client construction, endpoints, credentials, typed results, and language-specific methods |
 | `spicepod`, `acceleration`, `accelerators`, `cache`, `secrets` | Runtime configuration and related operations |
 | `terraform` / `cookbook` | Infrastructure as code and documented recipe workflows |
+| `use-case` | Public docs, cookbook, and guides; no runtime or account needed |
 
 Cloud runtime calls use project endpoints and project API keys. Cloud management operations
 use the Management API and its access tokens. SDK versions are checked independently of the
@@ -238,9 +244,11 @@ such as `$sql`; plugin installs use `$spiceai:sql` or `/spiceai:sql` in the corr
 ## References
 
 - [Spice.ai OSS GitHub](https://github.com/spiceai/spiceai)
-- [Spice Documentation](https://docs.spiceai.org)
-- [Spicepod Reference](https://docs.spiceai.org/reference/spicepod)
+- [Spice.ai OSS documentation](https://spiceai.org/docs), with [earlier versions](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs)
+- [Spicepod Reference](https://spiceai.org/docs/reference/spicepod)
 - [Cookbook](https://github.com/spiceai/cookbook)
+- [Spice Cloud and Enterprise documentation](https://spice.ai/docs)
+- [Learn: guides to data and AI infrastructure](https://spice.ai/learn)
 - [Introducing Spice Skills](https://spice.ai/blog/introducing-spice-skills-for-ai-coding-agents)
 - [Agent Skills CLI](https://github.com/vercel-labs/skills)
 

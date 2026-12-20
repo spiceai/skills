@@ -9,15 +9,16 @@ Model providers serve large language models (LLMs) through a unified OpenAI-comp
 
 ## Version Compatibility
 
-Written for **Spice v2.4.x** (checked against v2.4.1). Check the user's runtime version before recommending configuration:
+Written for **Spice v2.4.x** (checked against v2.4.5). Check the user's runtime version before recommending configuration:
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
-- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
-- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.1.
+- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs (see [Documentation](#documentation)). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
+- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.5.
 
 | Old | Change | Use instead |
 | --- | --- | --- |
+| Local model (`huggingface:`, `file:`) without `context_length` | Breaking in v2.4.4 (prompts are held to 8192 tokens; a longer prompt fails at once) | Set `params.context_length` for a larger context |
 | `google_api_key` (Google AI Studio) | Breaking in v2.3.0 | `google_project` + `google_location` + one credential |
 | `perplexity:` provider | Removed in v2.0.0 | Another provider |
 | ONNX models, `/v1/predict` | Removed in v2.2.0 | An LLM provider |
@@ -60,6 +61,7 @@ models:
 | Spice.ai (v2.2.0+)     | `spice.ai:openai/gpt-4o`                 | Release Candidate |
 | HuggingFace            | `hf:meta-llama/Llama-3-8B-Instruct`      | Release Candidate |
 | Local file             | `file:./models/llama.gguf`               | Release Candidate |
+| TypeSafe (v2.4.0+)     | `typesafe:jev` (decisions only)          | —                 |
 
 Prefix aliases: `huggingface:` = `hf:`; `spiceai:` = `spice.ai:` (model ids are `<provider>/<model>`).
 The `perplexity` provider is **Removed in v2.0.0**; ONNX/traditional ML models and `/v1/predict` are
@@ -184,6 +186,20 @@ curl -XPOST "http://localhost:8090/v1/nsql" \
   -d '{"query": "What was the highest tip any passenger gave?"}'
 ```
 
+### Decisions (v2.4.0+)
+
+Typed yes/no, label, and score answers with probabilities, in SQL (`ai_if`, `ai_probability`,
+`ai_classify`, `ai_score`, `ai_decide`, each taking `model => '<name>'`) or over the OpenAI-compatible
+`POST /v1/decisions`. Any chat model can answer (uncalibrated probabilities); a `typesafe:` model
+(`typesafe_api_key`) returns calibrated ones but serves only decisions — `/v1/chat/completions` returns `400`.
+
+```sql
+SELECT id, ai_classify(body, ['billing', 'technical'], model => 'jev') AS team FROM tickets;
+```
+
+See [Decisions](https://spiceai.org/docs/features/large-language-models/decisions) and
+[TypeSafe](https://spiceai.org/docs/components/models/typesafe).
+
 ### CLI
 
 ```bash
@@ -193,12 +209,11 @@ chat> Hello!
 
 ## Documentation
 
-- [Model Providers](https://spiceai.org/docs/components/models)
-- [Models Reference](https://spiceai.org/docs/reference/spicepod/models)
-- [Model Grades Report](https://spiceai.org/docs/reference/models)
-- [LLM Tools](https://spiceai.org/docs/features/large-language-models/tools)
-- [Memory](https://spiceai.org/docs/features/large-language-models/memory)
-- [Parameter Overrides](https://spiceai.org/docs/features/large-language-models/parameter_overrides)
-- [Parameterized Prompts](https://spiceai.org/docs/features/large-language-models/parameterized_prompts)
-- [Local Model Serving](https://spiceai.org/docs/features/large-language-models/serving)
-- [Web Search](https://spiceai.org/docs/features/web-search) — via OpenAI hosted tools; the `websearch` tool was **Removed in v2.0.0**
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Model providers](https://spiceai.org/docs/components/models), [Models reference](https://spiceai.org/docs/reference/spicepod/models), [Model grades](https://spiceai.org/docs/reference/models), [LLM tools](https://spiceai.org/docs/features/large-language-models/tools), [Decisions](https://spiceai.org/docs/features/large-language-models/decisions), [Memory](https://spiceai.org/docs/features/large-language-models/memory), [Parameter overrides](https://spiceai.org/docs/features/large-language-models/parameter_overrides), [Parameterized prompts](https://spiceai.org/docs/features/large-language-models/parameterized_prompts), [Local serving](https://spiceai.org/docs/features/large-language-models/serving), [Web search](https://spiceai.org/docs/features/web-search) (OpenAI hosted tools; the `websearch` tool was **Removed in v2.0.0**)
+- **Recipes**: [OpenAI models](https://github.com/spiceai/cookbook/tree/trunk/models/openai) (v2.0+), [Local Llama](https://github.com/spiceai/cookbook/tree/trunk/llama) (v1.0+), [Decisions API](https://github.com/spiceai/cookbook/tree/trunk/decisions) (v2.4.0), [AI SQL function](https://github.com/spiceai/cookbook/tree/trunk/ai) (v1.8+)
+- **Use cases and guides**: [AI router and SQL functions](https://spice.ai/platform/llm-inference), [LLM inference](https://spice.ai/learn/llm-inference), [AI functions in SQL](https://spice.ai/learn/ai-functions-in-sql)
+- **Cloud and Enterprise**: [Model providers](https://spice.ai/docs/building-blocks/model-providers), [AI gateway](https://spice.ai/docs/features/ai-gateway)

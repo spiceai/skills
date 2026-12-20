@@ -8,7 +8,8 @@ description: Start here to get Spice.ai working end to end — take a directory 
 Spice is an open-source SQL query, search, and LLM-inference engine written in Rust. It federates
 queries across 30+ data sources, accelerates data locally, and integrates search and AI — all
 configured declaratively in YAML. It is not a replacement for a transactional database or a data
-warehouse; it is the operational data and AI layer between applications and their data.
+warehouse; it is the operational data and AI layer between applications and their data. When the user is
+still deciding whether Spice suits their problem, start with use-case instead.
 
 This skill is the entry point: it takes the user from an empty directory to a runtime serving rows
 from a real dataset, then hands off to the specialist skills. A helper, `scripts/spice-local.sh` in
@@ -26,15 +27,17 @@ and results to stdout as JSON; it exits 1 when a step fails, with the reason and
 
 ## Version Compatibility
 
-Written for **Spice v2.4.x** (checked against v2.4.1). Check the user's runtime version before recommending configuration:
+Written for **Spice v2.4.x** (checked against v2.4.5). Check the user's runtime version before recommending configuration:
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
-- **Older runtime**: don't recommend a newer feature — use configuration supported by that version or explain the user-managed upgrade prerequisite — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
-- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.1.
+- **Older runtime**: don't recommend a newer feature — use configuration supported by that version or explain the user-managed upgrade prerequisite — and read that release line's docs (see [Documentation](#documentation)). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
+- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.5.
 
 | Old | Change | Use instead |
 | --- | --- | --- |
+| Install script when it cannot get the expected sha256 (GitHub API failure or rate limit), or for v1.3.1 and older | Breaking in v2.4.3 (the install stops; a sha256 mismatch always stops it; `Install.ps1` failures now throw) | Set `GITHUB_TOKEN`; `SPICE_INSTALL_ALLOW_UNVERIFIED=1` installs with no check; see the [v2.4.3 release notes](https://github.com/spiceai/spiceai/releases/tag/v2.4.3) |
+| Buffered `/v1/sql` result (CSV, `text/plain`, `vnd.*`) larger than `runtime.query.memory_limit` | Breaking in v2.4.3 (HTTP 503; was HTTP 200 outside the limit) | Request JSON (streamed when the result has no union columns) |
 | `evals:` section, `/v1/evals` | Removed in v2.0.0 | Nothing — delete the section |
 | ONNX models, `/v1/predict` | Removed in v2.2.0 | An LLM provider (see models) |
 | `version: v1beta1` | Removed in v2.0.0 | `version: v2` (`v1` still loads, auto-migrated) |
@@ -42,6 +45,7 @@ Written for **Spice v2.4.x** (checked against v2.4.1). Check the user's runtime 
 | Native Windows runtime (`spiced.exe`) | Removed in v2.0.0 | WSL |
 | OpenTelemetry port `50052` | Removed in v1.11.0 | The Flight port `50051` |
 | `spice connect <org>/<pod>` | Deprecated in v2.2.0 | `spice add <org>/<pod>` |
+| `spice install <version>` / `spice upgrade --version <version>` for a release older than the 30 newest | Fixed in v2.4.3 (`Release not found`) | Upgrade the CLI to v2.4.3 first |
 | `spice run -- --http <addr>` | Fails on every v2 CLI (the CLI already passes `--http`) | `spice run --http-endpoint <addr>` |
 | Browser `Origin` on `/v1/mcp` | Breaking in v2.3.1 (checked, else `403`) | List origins in `runtime.cors.allowed_origins` |
 
@@ -211,16 +215,16 @@ The complete seeded manifest is in `examples/spicepod.local-csv.yaml`.
 curl -s -X POST http://127.0.0.1:8090/v1/sql -H 'Content-Type: text/plain' -d 'SELECT * FROM sales LIMIT 5'
 ```
 
-A JSON body is for parameterized queries, and then `parameters` is required:
+A JSON body is for parameterized queries. Before v2.4.4, `parameters` is required:
 
 | Request | Result |
 | --- | --- |
 | Raw SQL body with any non-JSON `Content-Type` (`text/plain`, or curl's default for `-d`) | 200 |
-| `Content-Type: application/json` with `{"sql": "..."}` | **400** `Invalid JSON: missing field 'parameters'` |
+| `Content-Type: application/json` with `{"sql": "..."}` | 200 (v2.4.4+); **400** `Invalid JSON: missing field 'parameters'` before |
 | `{"sql": "...", "parameters": []}` or `"parameters": {}` | 200 |
 | `{"sql": "... WHERE region = $1", "parameters": ["west"]}`, or `:r` with `{"r": "west"}` | 200 |
-| `"parameters": null` | 400 |
-| `Content-Type: application/json; charset=utf-8` | 400 — only exactly `application/json` is parsed as JSON; any other type is read as SQL |
+| `"parameters": null` | 200 (v2.4.4+); 400 before |
+| `Content-Type: application/json; charset=utf-8`, or `Application/JSON` | 200 (v2.4.4+); 400 before — only exactly `application/json` was parsed as JSON, and any other type was read as SQL |
 
 Responses are a JSON array of row objects; `Accept: text/csv`, `text/plain` (a table), or
 `application/vnd.spiceai.sql.v1+json` (rows with schema) change the format. `spice sql --query
@@ -368,6 +372,11 @@ sidecar (low-latency access beside an application), microservice behind a load b
 (Spice.ai Enterprise, for large data and high availability), or Spice.ai Cloud (managed, auto-scaling;
 see cloud). See spicepod for sharded and tiered deployments.
 
+(v2.4.4+) `spiced --role sidecar` runs beside an application: it answers from the results cache and
+local accelerations, and sends the rest of each query to the upstream Spice runtime named by a
+`spice.ai:` dataset's `spiceai_endpoint`. It uses at most 4 CPU cores and refuses DDL and HTTP or
+WebAssembly `functions:`. See [Application sidecars](https://github.com/spiceai/spiceai/blob/v2.4.4/docs/features/cluster-sidecar.md).
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
@@ -377,14 +386,17 @@ see cloud). See spicepod for sharded and tiered deployments.
 | `No data files are yet available for the dataset` | `from:` path or `file_format` matches no files | Fix the path, relative to the directory `spice run` starts in |
 | `table '…' not found` | Dataset failed to load, or a different runtime answered | Check dataset status, and which process holds the port |
 | `Address already in use` at startup | Another process on 8090, 50051, or the metrics port | Free ports with `--http-endpoint` / `--flight-endpoint`; don't kill what you didn't start |
-| `400 Invalid JSON: missing field 'parameters'` | JSON body without `parameters` | Raw SQL body, or add `"parameters": []` |
+| `400 Invalid JSON: missing field 'parameters'` | JSON body without `parameters` on v2.4.3 or earlier | Raw SQL body, or add `"parameters": []` |
 | `argument '--http <BIND_ADDRESS>' cannot be used multiple times` | `spice run -- --http ...` | `spice run --http-endpoint ...` |
 | Unknown field or variant at startup | Configuration newer than the runtime | Compare with `spice version`; use that release's docs |
 
 ## Documentation
 
-- [Getting Started](https://spiceai.org/docs/getting-started)
-- [Installation](https://spiceai.org/docs/installation)
-- [Spicepod Reference](https://spiceai.org/docs/reference/spicepod)
-- [CLI Reference](https://spiceai.org/docs/cli/reference)
-- [API Reference](https://spiceai.org/docs/api)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Getting started](https://spiceai.org/docs/getting-started), [Installation](https://spiceai.org/docs/installation), [Spicepod reference](https://spiceai.org/docs/reference/spicepod), [CLI reference](https://spiceai.org/docs/cli/reference), [API reference](https://spiceai.org/docs/api)
+- **Recipes**: [Local files](https://github.com/spiceai/cookbook/tree/trunk/file) (v1.0+), [Federated SQL query](https://github.com/spiceai/cookbook/tree/trunk/federation) (v1.0+), [Cayenne acceleration](https://github.com/spiceai/cookbook/tree/trunk/cayenne) (v2.0+)
+- **Use cases and guides**: [Query across sources](https://spice.ai/use-case/query-across-sources), [Agent data serving](https://spice.ai/use-case/agent-data-serving), [All guides](https://spice.ai/learn)
+- **Cloud and Enterprise**: [Get started on Spice Cloud](https://spice.ai/docs/cloud/getting-started/get-started)

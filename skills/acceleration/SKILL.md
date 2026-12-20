@@ -11,15 +11,17 @@ Unlike traditional caches that store query results, Spice accelerates entire dat
 
 ## Version Compatibility
 
-Written for **Spice v2.4.x** (checked against v2.4.1). Check the user's runtime version before recommending configuration:
+Written for **Spice v2.4.x** (checked against v2.4.5). Check the user's runtime version before recommending configuration:
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
-- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
-- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.1.
+- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs (see [Documentation](#documentation)). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
+- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.5.
 
 | Old | Change | Use instead |
 | --- | --- | --- |
+| Cayenne datasets that resolve to different metastore directories (defaults included) | Breaking in v2.4.4 (the Spicepod fails at startup) | The same `cayenne_metadata_dir` on every Cayenne dataset |
+| Refresh API override (`POST /v1/datasets/{name}/acceleration/refresh`) with `refresh_mode` `changes` or `disabled`, `append` without a `time_column` or `primary_key`, or `refresh_sql` without the `time_column` | Breaking in v2.4.4 (HTTP 400) | An override the dataset supports |
 | `acceleration` without `engine` (Arrow) | Breaking in v2.4.0-rc.1 (now Cayenne; Windows keeps Arrow) | `engine: arrow` to keep Arrow |
 | `engine: arrow`, `duckdb`, `sqlite`, `turso`, `postgres` | Deprecated in v2.4.0 (removal planned for v2.5) | `engine: cayenne` (see accelerators) |
 | Top-level `snapshots` section, `runtime.scheduler.state_location` | Deprecated in v2.4.0 (still works and takes priority) | `runtime.state`, or per-dataset `acceleration.snapshots_location` |
@@ -41,7 +43,7 @@ datasets:
     name: my_table
     acceleration:
       enabled: true
-      engine: duckdb # cayenne (default, v2.4.0-rc.1+; arrow before, and on Windows), arrow, duckdb, sqlite, postgres, turso
+      engine: cayenne # default (v2.4.0+; arrow before, and on native Windows); others deprecated (v2.5 removal)
       mode: memory # memory (default) or file
       refresh_check_interval: 1h
 ```
@@ -50,12 +52,12 @@ datasets:
 
 | Engine     | Best for                                        | Modes                  | Status            |
 | ---------- | ----------------------------------------------- | ---------------------- | ----------------- |
-| `arrow`    | Small datasets (<1 GB), lowest latency          | memory                 | Stable            |
-| `duckdb`   | 1-10 GB, complex SQL (window functions, CTEs)   | memory, file           | Stable            |
+| `arrow`    | Small datasets (<1 GB), lowest latency          | memory                 | Deprecated        |
+| `duckdb`   | 1-10 GB, complex SQL (window functions, CTEs)   | memory, file           | Deprecated        |
 | `cayenne`  | 10 GB and above (up to 1+ TB), point lookups    | memory (v2.2.0+), file | Stable            |
-| `sqlite`   | Simple queries, low resource usage              | memory, file           | Release Candidate |
-| `turso`    | Async operations, concurrent workloads          | memory, file           | Beta              |
-| `postgres` | Existing PostgreSQL infra (Spice.ai Enterprise) | N/A (attached)         | Release Candidate |
+| `sqlite`   | Simple queries, low resource usage              | memory, file           | Deprecated        |
+| `turso`    | Async operations, concurrent workloads          | memory, file           | Deprecated        |
+| `postgres` | Existing PostgreSQL infra (Spice.ai Enterprise) | N/A (attached)         | Deprecated        |
 
 File-backed engines also accept `file_create` and `file_update` modes, plus `storage_profile` tuning. For
 choosing between engines (e.g. Cayenne vs DuckDB) and engine-specific parameters, see accelerators.
@@ -91,13 +93,11 @@ acceleration:
 # CDC: native Postgres logical replication (recommended for Postgres sources)
 acceleration:
   refresh_mode: changes
-  primary_key: id
-  on_conflict:
-    id: upsert
+  primary_key: id # before v2.4.0 (or on a non-Cayenne engine), also `on_conflict: {id: upsert}`
 
 # Read-only replica: reload only from the snapshot store, never from the source
 acceleration:
-  engine: duckdb
+  engine: cayenne
   mode: file
   refresh_mode: snapshot
   snapshots: enabled # or bootstrap_only
@@ -127,7 +127,7 @@ datasets:
       request_query_filters: enabled
     acceleration:
       enabled: true
-      engine: duckdb
+      engine: cayenne
       refresh_mode: caching
       params:
         caching_ttl: 5m              # default 30s; also accepted as caching_item_ttl (v2.3.0+)
@@ -139,6 +139,10 @@ Eviction is entry-granular (an entry may span several rows). `caching_stale_if_e
 expired entries as fallback, so nothing expires them — pair it with a size, item, or retention bound (the
 runtime warns at startup otherwise). It also serves stale data when the HTTP connector returns a 429/5xx
 after exhausting `max_retries` (v2.3.0+).
+
+A query that names both cached and uncached keys (an `IN` list or `OR` on one key column) fetches the
+missing keys and obeys `max_request_partitions`; through v2.4.2 it returned only the cached rows
+([v2.4.3 release notes](https://github.com/spiceai/spiceai/releases/tag/v2.4.3)).
 
 `acceleration.enabled: false` turns the block off rather than parking it — the dataset federates every
 query — and the runtime names the settings it discards (v2.3.0+). Set `ready_state` on the dataset or
@@ -160,7 +164,7 @@ change events to `/v1/datasets/{name}/cdc`. Kafka topics themselves use `refresh
 
 Pair CDC with a persistent accelerator (`mode: file`, or `postgres`) so a restart resumes instead of
 re-fetching. Every engine except append-only `arrow` needs `primary_key` plus an `on_conflict` upsert on
-that key (a map, as in the example above) — updates apply as upserts and deletes route by that key; see
+that key (a map: `on_conflict: {id: upsert}`) — updates apply as upserts and deletes route by that key; see
 connectors. **Changed in v2.4.0-rc.1**: `cayenne` needs only `primary_key` — it keeps one row per key
 (newest `time_column` wins, else last arrival) — and `on_conflict` is deprecated.
 
@@ -184,7 +188,7 @@ datasets:
     time_column: created_at
     acceleration:
       enabled: true
-      engine: duckdb
+      engine: cayenne
       mode: file
       refresh_mode: append
       refresh_check_interval: 1h
@@ -206,7 +210,7 @@ datasets:
     time_column: created_at # required by retention_period
     acceleration:
       enabled: true
-      engine: duckdb
+      engine: cayenne
       retention_check_enabled: true
       retention_period: 30d
       retention_check_interval: 1h
@@ -261,11 +265,11 @@ it is delivered) and be the sole writer of those source rows. `INSERT`/`UPDATE` 
 ```yaml
 acceleration:
   enabled: true
-  engine: duckdb
-  primary_key: order_id # Creates non-null unique index
+  engine: cayenne
+  primary_key: order_id # Cayenne keeps one row per key
   indexes:
     customer_id: enabled # Single column index
-    '(created_at, status)': unique # Multi-column unique index
+    '(created_at, status)': enabled # Multi-column index (`unique` constrains only on non-Cayenne engines)
 ```
 
 `indexes` apply on `duckdb`, `sqlite`, `turso`, and `postgres`. **Changed in v2.3.2**: `cayenne` builds
@@ -303,12 +307,12 @@ or `disabled` (default):
 ```yaml
 acceleration:
   enabled: true
-  engine: duckdb
+  engine: cayenne
   mode: file
   snapshots: enabled
   snapshots_trigger: refresh_complete # optional
   params:
-    duckdb_file: /nvme/my_table.db
+    cayenne_file_path: /nvme/my_table
 ```
 
 `snapshots_trigger` values vary by refresh mode:
@@ -327,10 +331,11 @@ When using `mode: memory` (default), the dataset is loaded into RAM. Ensure suff
 
 ## Documentation
 
-- [Data Acceleration](https://spiceai.org/docs/features/data-acceleration)
-- [Data Accelerators](https://spiceai.org/docs/components/data-accelerators)
-- [Refresh Modes](https://spiceai.org/docs/features/data-acceleration/refresh-modes)
-- [Retention](https://spiceai.org/docs/features/data-acceleration/data-refresh#retention-policy)
-- [Constraints](https://spiceai.org/docs/features/data-acceleration/constraints)
-- [Indexes](https://spiceai.org/docs/features/data-acceleration/indexes)
-- [Snapshots](https://spiceai.org/docs/features/data-acceleration/snapshots)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Data acceleration](https://spiceai.org/docs/features/data-acceleration), [Accelerators](https://spiceai.org/docs/components/data-accelerators), [Refresh modes](https://spiceai.org/docs/features/data-acceleration/refresh-modes), [CDC](https://spiceai.org/docs/features/cdc), [Retention](https://spiceai.org/docs/features/data-acceleration/data-refresh#retention-policy), [Constraints](https://spiceai.org/docs/features/data-acceleration/constraints), [Indexes](https://spiceai.org/docs/features/data-acceleration/indexes), [Snapshots](https://spiceai.org/docs/features/data-acceleration/snapshots)
+- **Recipes**: [Data refresh](https://github.com/spiceai/cookbook/tree/trunk/acceleration/data-refresh) (v2.0+), [PostgreSQL CDC](https://github.com/spiceai/cookbook/tree/trunk/postgres/cdc) (v2.4+), [MySQL CDC](https://github.com/spiceai/cookbook/tree/trunk/mysql/cdc) (v2.2.0+), [Snapshots](https://github.com/spiceai/cookbook/tree/trunk/acceleration/snapshots) (v2.4+)
+- **Use cases and guides**: [Analytics on operational data](https://spice.ai/use-case/analytics), [What is data acceleration](https://spice.ai/learn/data-acceleration), [Change data capture](https://spice.ai/learn/change-data-capture), [Caching vs acceleration](https://spice.ai/learn/caching-vs-data-acceleration)
+- **Cloud and Enterprise**: [Data acceleration](https://spice.ai/docs/features/data-acceleration), [Replication and CDC](https://spice.ai/docs/features/database-replication-and-cdc)

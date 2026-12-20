@@ -9,15 +9,16 @@ Use Spice models from the CLI or OpenAI-compatible API, with tool use, conversat
 
 ## Version Compatibility
 
-Written for **Spice v2.4.x** (checked against v2.4.1). Check the user's runtime version before recommending configuration:
+Written for **Spice v2.4.x** (checked against v2.4.5). Check the user's runtime version before recommending configuration:
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
-- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
-- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.1.
+- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs (see [Documentation](#documentation)). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
+- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.5.
 
 | Old | Change | Use instead |
 | --- | --- | --- |
+| Spice MCP server call to an unknown tool | Changed in v2.4.3 (HTTP 200 with JSON-RPC error `-32602`; was HTTP 400) | Check the JSON-RPC error, not the HTTP status |
 | `evals:` section, `/v1/evals` | Removed in v2.0.0 | Nothing — delete the section |
 | `websearch` tool (Perplexity) | Removed in v2.0.0 | `responses_api: enabled` + `openai_responses_tools: web_search` |
 | `spice chat --responses` | Removed in v2.0.0 | `POST /v1/responses` |
@@ -294,10 +295,11 @@ models:
 
 ## Documentation
 
-- [Model Providers](https://spiceai.org/docs/components/models)
-- [LLM Tools](https://spiceai.org/docs/components/tools)
-- [Workers](https://spiceai.org/docs/features/workers)
-- [Memory](https://spiceai.org/docs/features/large-language-models/memory)
-- [Parameter Overrides](https://spiceai.org/docs/features/large-language-models/parameter_overrides)
-- [MCP Integration](https://spiceai.org/docs/components/tools/mcp)
-- [Model Grades Report](https://spiceai.org/docs/reference/models)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Model providers](https://spiceai.org/docs/components/models), [LLM tools](https://spiceai.org/docs/components/tools), [MCP](https://spiceai.org/docs/components/tools/mcp), [Workers](https://spiceai.org/docs/features/workers), [Memory](https://spiceai.org/docs/features/large-language-models/memory), [Parameter overrides](https://spiceai.org/docs/features/large-language-models/parameter_overrides), [Model grades](https://spiceai.org/docs/reference/models)
+- **Recipes**: [OpenAI SDK](https://github.com/spiceai/cookbook/tree/trunk/openai_sdk) (v2.0+), [MCP](https://github.com/spiceai/cookbook/tree/trunk/mcp) (v2.0+), [LLM memory](https://github.com/spiceai/cookbook/tree/trunk/llm-memory) (v2.0+), [Text-to-SQL](https://github.com/spiceai/cookbook/tree/trunk/text-to-sql) (v2.0+)
+- **Use cases and guides**: [Agent data serving](https://spice.ai/use-case/agent-data-serving), [LLM tool calling](https://spice.ai/learn/llm-tool-calling), [Model Context Protocol](https://spice.ai/learn/model-context-protocol)
+- **Cloud and Enterprise**: [AI gateway](https://spice.ai/docs/features/ai-gateway)

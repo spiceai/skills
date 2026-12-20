@@ -11,22 +11,26 @@ Text-to-SQL can use the runtime's configured model or an application-owned LLM.
 
 ## Version Compatibility
 
-Written for **Spice v2.4.x** (checked against v2.4.1). The SQL dialect is Apache DataFusion's, and each Spice release line bundles a specific DataFusion version — check it before relying on newer syntax:
+Written for **Spice v2.4.x** (checked against v2.4.5). The SQL dialect is Apache DataFusion's, and each Spice release line bundles a specific DataFusion version — check it before relying on newer syntax:
 
 | Spice | DataFusion | Dialect changes |
 | --- | --- | --- |
 | v2.0.x | 52.5 | Baseline for this skill |
 | v2.1.x | 54 | Adds `LATERAL` joins and `ANY` / `ALL` subqueries |
 | v2.2.x–v2.3.x | 54.1 | — |
-| v2.4.x | 55.2 | `EXPLAIN` takes PostgreSQL-style options and `FORMAT pgjson`; element-wise array math functions |
+| v2.4.x | 55.2 (55.3 from v2.4.3, bug fixes only) | `EXPLAIN` takes PostgreSQL-style options and `FORMAT pgjson`; element-wise array math functions |
 
 - **Find it**: `spice version` or `spiced --version` for Spice; `SELECT version()` returns the DataFusion version, not the Spice version.
 - **Markers**: unmarked content applies to v2.0.0 and later; later additions are marked `(vX.Y.Z+)`. On an older runtime, read that release line's SQL reference (e.g. `https://spiceai.org/docs/v2.1/reference/sql`); on a newer one, check the [release notes](https://spiceai.org/releases).
 
 | Old | Change | Use instead |
 | --- | --- | --- |
-| `col =>` in `vector_search` / `text_search` | Renamed in v2.0.0 | `column =>` |
-| `fused_score` column from `rrf()` | Renamed in v2.0.0 | `_fused_score` |
+| Integer `SUM`, `+`, `-`, or `*` that overflows | Breaking in v2.4.4 (returns an error; was a wrapped value) | Cast the operands to a wider type, such as `BIGINT` or `DECIMAL` |
+| `SIMILAR TO` patterns that relied on regular-expression matching; `SIMILAR TO … ESCAPE` | Breaking in v2.4.4 (SQL-standard matching: the whole string must match, `%` is any string, `_` is one character; `ESCAPE` fails) | Rewrite the pattern, or use `regexp_like` |
+| `DELETE` or `UPDATE` with `IN (SELECT …)` or `EXISTS (…)` | Breaking in v2.4.4 (fails; before, on Iceberg tables and Cayenne `write_mode: acceleration` it changed every row) | A condition without a subquery; check the data of tables such a statement changed |
+| Very deep or very large queries | Breaking in v2.4.2 (HTTP 400 or Flight `InvalidArgument` past 512 expression levels, 64 nested subqueries or chained CTEs, 4096 table references after CTE expansion, or 4096 grouping sets) | Flatten the query; see the [v2.4.2 release notes](https://github.com/spiceai/spiceai/releases/tag/v2.4.2) |
+| `flatten_json`, `json_tree`, `flatten_json_properties` on huge documents | Changed in v2.4.2 (output stops at 32 × `max_bytes` per document, no error) | Raise `max_bytes` |
+| `col =>` in `vector_search` / `text_search`; `fused_score` column from `rrf()` | Renamed in v2.0.0 | `column =>`; `_fused_score` |
 | S3 metadata columns `location`, `last_modified`, `size` | Renamed in v2.0.0 | `_location`, `_last_modified`, `_size` (document tables keep `location`, `content`) |
 | `DELETE` or `TRUNCATE` on durable write-back datasets | Breaking in v2.3.0 (rejected) | Writes as one `BEGIN; …; COMMIT;` request |
 | DuckDB v1.5-only SQL on DuckDB-accelerated datasets | Changed in v2.2.1 (bundled DuckDB is v1.4.4) | DuckDB 1.4-compatible SQL |
@@ -42,16 +46,15 @@ Use this skill for SQL authoring, execution, and text-to-SQL. Keep the user's se
 | Runtime NSQL | `POST /v1/nsql` when the user wants the runtime's configured model to generate SQL |
 | SDK | Use the installed client's SQL method and parameter binding; see `sdk` |
 
-`/v1/sql` reads the body as raw SQL unless `Content-Type` is exactly `application/json`. A JSON body
-must carry `parameters`: `{"sql": "SELECT * FROM t WHERE id = $1", "parameters": [42]}`, named
-`:id` with `{"id": 42}`, or `[]` when unused. `{"sql": "..."}` alone returns
-`400 Invalid JSON: missing field 'parameters'`, and `application/json; charset=utf-8` sends the JSON
-text to the SQL parser. Bind user-supplied values as parameters rather than splicing them into SQL.
+`/v1/sql` reads the body as raw SQL unless `Content-Type` is `application/json` (v2.4.4+: any case,
+with or without `; charset=utf-8`). A JSON body binds `{"sql": "SELECT * FROM t WHERE id = $1",
+"parameters": [42]}`, or named `:id` with `{"id": 42}`. From v2.4.4 `parameters` may be omitted or
+`null`; earlier runtimes return `400 Invalid JSON: missing field 'parameters'` without it (send `[]`)
+and read a `charset` body as SQL. Bind user-supplied values as parameters rather than splicing them.
 
 Confirm local versus Cloud endpoints and the selected project before executing. Cloud runtime
 requests use a project API key, not a Cloud Management API token. Generating SQL does not authorize
 executing writes. Use the same schema grounding and dialect checks below across all interfaces.
-See the [CLI SQL reference](https://spiceai.org/docs/cli/reference/sql) and [Cloud runtime APIs](https://docs.spice.ai/api).
 
 ## How It Works
 
@@ -239,8 +242,7 @@ Include these rules verbatim in your prompt. They prevent the most common text-t
 
 ### Identifiers
 
-- Use **double quotes** for identifiers with special characters or reserved words: `"order"`, `"group"`.
-- String literals use **single quotes**: `'hello'`.
+- Use **double quotes** for identifiers with special characters or reserved words: `"order"`, `"group"`. String literals use **single quotes**: `'hello'`.
 - Spice dataset naming: `name: foo` → fully qualified as `spice.public.foo`. You can also just use `foo`.
 
 ### Subqueries & CTEs
@@ -263,8 +265,7 @@ Include these rules verbatim in your prompt. They prevent the most common text-t
 
 ### LIMIT & ordering
 
-- `LIMIT n` and `OFFSET n` are supported.
-- `ORDER BY` supports `ASC/DESC` and `NULLS FIRST/LAST`.
+- `LIMIT n` and `OFFSET n` are supported; `ORDER BY` supports `ASC/DESC` and `NULLS FIRST/LAST`.
 
 ### Unsupported SQL features
 
@@ -284,6 +285,7 @@ Include relevant function signatures in your prompt **only when confirmed availa
 -- Text generation — ai(prompt) needs exactly one model configured; otherwise pass the model `name` from spicepod.yaml
 SELECT ai('Summarize this: ' || content) AS summary FROM docs;
 SELECT ai('Classify: ' || text, 'main_model') AS label FROM reviews;
+-- v2.4.0+: typed decisions with probabilities — ai_if, ai_probability, ai_classify, ai_score, ai_decide (see models)
 
 -- Embeddings — requires `embeddings:` in spicepod.yaml
 SELECT embed('hello world', 'my_embed_model') AS vec;
@@ -487,11 +489,11 @@ for attempt in range(3):
 
 ## Documentation
 
-- [Spice SQL Reference](https://spiceai.org/docs/reference/sql)
-- [DataFusion SQL Reference](https://datafusion.apache.org/user-guide/sql/index.html)
-- [Spice Data Types](https://spiceai.org/docs/reference/datatypes)
-- [AI Functions](https://spiceai.org/docs/reference/sql/ai)
-- [Search Functions](https://spiceai.org/docs/reference/sql/search)
-- [JSON Functions](https://spiceai.org/docs/reference/sql/json)
-- [Scalar Functions](https://spiceai.org/docs/reference/sql/scalar_functions)
-- [Aggregate Functions](https://spiceai.org/docs/reference/sql/aggregate_functions)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Spice SQL reference](https://spiceai.org/docs/reference/sql), [`spice sql`](https://spiceai.org/docs/cli/reference/sql), [Data types](https://spiceai.org/docs/reference/datatypes), [AI](https://spiceai.org/docs/reference/sql/ai), [Search](https://spiceai.org/docs/reference/sql/search), [JSON](https://spiceai.org/docs/reference/sql/json), [Scalar](https://spiceai.org/docs/reference/sql/scalar_functions), [Aggregate](https://spiceai.org/docs/reference/sql/aggregate_functions), [DataFusion SQL](https://datafusion.apache.org/user-guide/sql/index.html)
+- **Recipes**: [Text-to-SQL](https://github.com/spiceai/cookbook/tree/trunk/text-to-sql) (v2.0+), [JSON strings](https://github.com/spiceai/cookbook/tree/trunk/json_strings) (v1.0+), [Async queries](https://github.com/spiceai/cookbook/tree/trunk/async-queries) (v2.4+)
+- **Use cases and guides**: [Query across sources](https://spice.ai/use-case/query-across-sources), [Text-to-SQL](https://spice.ai/learn/text-to-sql), [AI functions in SQL](https://spice.ai/learn/ai-functions-in-sql)
+- **Cloud and Enterprise**: [Runtime API](https://spice.ai/docs/cloud/api)

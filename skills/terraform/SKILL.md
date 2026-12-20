@@ -11,10 +11,10 @@ Spice.ai Cloud renamed apps to **projects** in Aug 2026. The provider (latest re
 
 ## Version Compatibility
 
-Written for provider **`spiceai/spiceai` v0.1.x** (v0.1.0 is the only release) and the Spice.ai Cloud API as documented in September 2026; spicepod examples target **Spice v2.4.x** (checked against v2.4.1).
+Written for provider **`spiceai/spiceai` v0.1.x** (v0.1.0 is the only release) and the Spice.ai Cloud API as documented in September 2026; spicepod examples target **Spice v2.4.x** (checked against v2.4.5).
 
 - **Provider**: pin with `version = "~> 0.1"`. v0.1.0 keeps the pre-rename names (`spiceai_app`, `app_id`) and has no `storage_size_gb`. Check the [Registry](https://registry.terraform.io/providers/spiceai/spiceai/latest) for a newer release before using an argument this skill doesn't list.
-- **Runtime**: a project runs the version its update channel resolves unless `image_tag` pins one (Enterprise plan). Stable can trail the latest OSS release — check the [changelog](https://docs.spice.ai/changelog) before relying on a new runtime feature in a spicepod.
+- **Runtime**: a project runs the version its update channel resolves unless `image_tag` pins one (Enterprise plan). Stable can trail the latest OSS release — check the [changelog](https://spice.ai/docs/changelog) before relying on a new runtime feature in a spicepod.
 
 | Old | Change | Use instead |
 | --- | --- | --- |
@@ -432,7 +432,12 @@ When generating Terraform configurations:
 
 ## Documentation
 
-- [Terraform Provider Docs](https://docs.spice.ai/api/management-api/terraform)
-- [Terraform Registry](https://registry.terraform.io/providers/spiceai/spiceai/latest)
-- [GitHub Repository](https://github.com/spiceai/terraform-provider-spiceai)
-- [Spice.ai Management API](https://docs.spice.ai/api/management-api/management)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Spicepod reference](https://spiceai.org/docs/reference/spicepod), [CI/CD](https://spiceai.org/docs/deployment/ci-cd)
+- **Recipes**: [Spice Cloud datasets](https://github.com/spiceai/cookbook/tree/trunk/spiceai) (v2.0+)
+- **Use cases and guides**: [Isolated agent stacks](https://spice.ai/use-case/isolated-agent-data-stacks), [Management, control, and data planes](https://spice.ai/learn/management-control-and-data-planes)
+- **Cloud and Enterprise**: [Terraform provider](https://spice.ai/docs/cloud/api/management-api/terraform), [Management API](https://spice.ai/docs/cloud/api/management), [Changelog](https://spice.ai/docs/changelog)
+- **Provider**: [Registry](https://registry.terraform.io/providers/spiceai/spiceai/latest), [source](https://github.com/spiceai/terraform-provider-spiceai)

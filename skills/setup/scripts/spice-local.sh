@@ -66,6 +66,7 @@ COMPONENTS = ("catalogs", "datasets", "views", "models", "embeddings", "reranker
               "workers", "functions", "dependencies")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # Requests go to the local runtime only; never route them through a proxy.
+USER_AGENT = "spice-skills/2.4.5 (setup; +https://github.com/spiceai/skills)"
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -193,7 +194,7 @@ def first_free(start, avoid=()):
 def http(method, port, path, body=None, headers=None, timeout=5):
     data = body.encode() if body is not None else None
     request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, method=method,
-                                     headers=headers or {})
+                                     headers={"User-Agent": USER_AGENT, **(headers or {})})
     try:
         with OPENER.open(request, timeout=timeout) as response:
             return response.status, response.read().decode(errors="replace")

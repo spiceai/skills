@@ -11,12 +11,12 @@ Spice is an open-source SQL query, search, and LLM-inference engine — not a re
 
 ## Version Compatibility
 
-Written for **Spice v2.4.x** (checked against v2.4.1). Check the user's runtime version before recommending configuration:
+Written for **Spice v2.4.x** (checked against v2.4.5). Check the user's runtime version before recommending configuration:
 
 - **Find it**: `spice version` (CLI and runtime), `spiced --version`, or the image tag (`spiceai/spiceai:<tag>`, Helm `image.tag`). Not the runtime version: `version: v2` in `spicepod.yaml` (manifest schema) or SQL `version()` (DataFusion).
 - **Markers**: unmarked content applies to v2.0.0 and later. Later additions are marked `(vX.Y.Z+)`; changes are marked **Removed**, **Deprecated**, **Changed**, or **Breaking in vX.Y.Z**.
-- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs, e.g. `https://spiceai.org/docs/v2.2/...` (`/docs/next/` tracks trunk, not a release). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
-- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.1.
+- **Older runtime**: don't recommend a newer feature — offer `spice upgrade` or an alternative — and read that release line's docs (see [Documentation](#documentation)). On v1.x, use the [v1.11 docs](https://spiceai.org/docs/v1.11) and the [v2.0 upgrade guide](https://spiceai.org/releases/v2.0-stable#upgrade-guide-from-v1x).
+- **Newer runtime**: check the [release notes](https://spiceai.org/releases) for changes after v2.4.5.
 
 | Old | Change | Use instead |
 | --- | --- | --- |
@@ -141,7 +141,7 @@ datasets:
       pg_pass: ${ env:PG_PASS }
     acceleration:
       enabled: true
-      engine: duckdb
+      engine: cayenne
       refresh_check_interval: 5m
 
 models:
@@ -361,12 +361,11 @@ INSERT INTO transactions SELECT * FROM staging_transactions;
 
 ## Documentation
 
-- [Spicepod Reference](https://spiceai.org/docs/reference/spicepod)
-- [Datasets](https://spiceai.org/docs/reference/spicepod/datasets)
-- [Runtime](https://spiceai.org/docs/reference/spicepod/runtime)
-- [spiced flags](https://spiceai.org/docs/cli/reference/spiced)
-- [Getting Started](https://spiceai.org/docs/getting-started)
-- [Caching](https://spiceai.org/docs/features/caching)
-- [Data Acceleration](https://spiceai.org/docs/features/data-acceleration)
-- [Search](https://spiceai.org/docs/features/search)
-- [Observability](https://spiceai.org/docs/features/observability)
+These `/docs/...` links open the newest release. For the user's line, use `https://spiceai.org/docs/v2.3/<path>`;
+if that line is a 404 (v2.4 today), it is the newest, so drop the version. The [Markdown for v2.4](https://github.com/spiceai/docs/tree/trunk/website/versioned_docs/version-2.4.x)
+and every other line stays at a fixed path. Don't cite `/docs/next/`: it is unreleased.
+
+- **Docs**: [Spicepod reference](https://spiceai.org/docs/reference/spicepod), [Datasets](https://spiceai.org/docs/reference/spicepod/datasets), [Runtime](https://spiceai.org/docs/reference/spicepod/runtime), [spiced flags](https://spiceai.org/docs/cli/reference/spiced), [Getting started](https://spiceai.org/docs/getting-started), [Caching](https://spiceai.org/docs/features/caching), [Data acceleration](https://spiceai.org/docs/features/data-acceleration), [Search](https://spiceai.org/docs/features/search), [Observability](https://spiceai.org/docs/features/observability)
+- **Recipes**: [Sidecar](https://github.com/spiceai/cookbook/tree/trunk/architectures/sidecar) (v2.4+), [Microservice](https://github.com/spiceai/cookbook/tree/trunk/architectures/microservice) (v2.4+), [Docker](https://github.com/spiceai/cookbook/tree/trunk/docker) (v2.0+)
+- **Use cases and guides**: [Isolated agent stacks](https://spice.ai/use-case/isolated-agent-data-stacks), [Sidecar vs microservice](https://spice.ai/learn/sidecar-vs-microservice-architecture), [Simplifying data and AI architectures](https://spice.ai/learn/how-to-simplify-data-and-ai-application-architectures)
+- **Cloud and Enterprise**: [Spice.ai platform docs](https://spice.ai/docs), [Enterprise](https://spice.ai/docs/enterprise)

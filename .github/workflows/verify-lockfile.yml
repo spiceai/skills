@@ -1,6 +1,11 @@
 # Fails when .github/workflows/actions.lock is out of sync with the
 # workflows or a locked pin no longer verifies upstream.
 #
+# The verifier is the gh-actions-lock verify action, pinned to a commit and
+# locked in actions.lock like every other action, so the runner checks it at
+# job start. It runs a gh-actions-lock release binary that it checks against
+# the checksums recorded at that commit.
+#
 # After adding a workflow or changing any `uses:`, regenerate the lockfile:
 #   gh extension install github/gh-actions-lock
 #   gh actions-lock
@@ -26,11 +31,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: gh extension install github/gh-actions-lock --pin v0.4.1
-      - run: gh actions-lock --verify
+      - uses: github/gh-actions-lock@5fa07d19c267d19e29f4341f10fdf7f516375038 # verify/v0.5.1

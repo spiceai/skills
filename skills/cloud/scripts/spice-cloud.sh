@@ -7,6 +7,7 @@ set -e
 # legacy /v1/apps routes and the *-app command names below still work).
 
 BASE_URL="https://api.spice.ai"
+USER_AGENT="spice-skills/2.4.5 (cloud; +https://github.com/spiceai/skills)"
 
 if [ -z "$SPICE_API_TOKEN" ] && [ "${1:-}" != "health" ]; then
   echo "Error: SPICE_API_TOKEN environment variable is not set" >&2
@@ -17,19 +18,19 @@ fi
 AUTH_HEADER="Authorization: Bearer $SPICE_API_TOKEN"
 
 api_get() {
-  curl -sf -H "$AUTH_HEADER" "$BASE_URL$1"
+  curl -sf -A "$USER_AGENT" -H "$AUTH_HEADER" "$BASE_URL$1"
 }
 
 api_post() {
-  curl -sf -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" "$BASE_URL$1" -d "$2"
+  curl -sf -A "$USER_AGENT" -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" "$BASE_URL$1" -d "$2"
 }
 
 api_put() {
-  curl -sf -X PUT -H "$AUTH_HEADER" -H "Content-Type: application/json" "$BASE_URL$1" -d "$2"
+  curl -sf -A "$USER_AGENT" -X PUT -H "$AUTH_HEADER" -H "Content-Type: application/json" "$BASE_URL$1" -d "$2"
 }
 
 api_delete() {
-  curl -sf -X DELETE -H "$AUTH_HEADER" "$BASE_URL$1"
+  curl -sf -A "$USER_AGENT" -X DELETE -H "$AUTH_HEADER" "$BASE_URL$1"
 }
 
 usage() {
@@ -61,7 +62,7 @@ usage() {
 
 case "${1:-}" in
   health)
-    curl -sf "$BASE_URL/v1/health"
+    curl -sf -A "$USER_AGENT" "$BASE_URL/v1/health"
     ;;
   list-regions)
     api_get "/v1/regions"
